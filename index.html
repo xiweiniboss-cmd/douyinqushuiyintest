@@ -934,8 +934,9 @@ var deviceId = (function(){
     loading.style.display = 'block';
     var apiUrl = '/api/parse?url=' + encodeURIComponent(text);
     if (deviceId) apiUrl += '&deviceId=' + encodeURIComponent(deviceId);
-    if (tsToken) apiUrl += '&turnstile=' + encodeURIComponent(tsToken);
-    return fetch(apiUrl, { headers: jxParseHeaders() })
+    var headers = jxParseHeaders();
+    if (tsToken) headers['X-Turnstile-Token'] = tsToken;
+    return fetch(apiUrl, { headers: headers })
       .then(function(r){ return r.text().then(function(t){
         var ct = r.headers.get('content-type') || '';
         if(!/json/i.test(ct)) throw new Error('服务异常（HTTP ' + r.status + '），请稍后重试');
