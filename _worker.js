@@ -43,8 +43,8 @@ function ipLimitKey(ip) {
 const RL_COOLDOWN_SECS = 60;
 const RL_DAILY_LIMIT = 20;
 const RL_TIMEOUT_MS = 2000;
-function rlDate() {
-  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+function rlDate(now = Date.now()) {
+  return new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
 function rlWithTimeout(p, ms) {
   let t;
@@ -52,18 +52,19 @@ function rlWithTimeout(p, ms) {
 }
 const RL_BUSY = { ok: false, status: 503, msg: '服务繁忙，请稍后再试' };
 function rlDeny(now, last, used, limit = RL_DAILY_LIMIT, cooldownSecs = RL_COOLDOWN_SECS) {
+  const reset = Math.ceil((86400000 - ((now + 8 * 3600000) % 86400000)) / 1000);
+  if (used >= limit) return { ok: false, status: 429, retryAfter: reset, msg: '今日解析次数已用完（' + limit + ' 次），明天再来吧' };
   if (cooldownSecs > 0 && last && now - last < cooldownSecs * 1000) {
-    const wait = Math.ceil((cooldownSecs * 1000 - (now - last)) / 1000);
-    return { ok: false, status: 429, msg: '解析太频繁，请 ' + wait + ' 秒后再试' };
+    const wait = Math.min(reset, Math.ceil((last + cooldownSecs * 1000 - now) / 1000));
+    return { ok: false, status: 429, retryAfter: wait, msg: '解析太频繁，请 ' + wait + ' 秒后再试' };
   }
-  if (used >= limit) return { ok: false, status: 429, msg: '今日解析次数已用完（' + limit + ' 次），明天再来吧' };
   return null;
 }
 async function rateTake(env, site, rawIp, limit = RL_DAILY_LIMIT, cooldownSecs = RL_COOLDOWN_SECS) {
   const ip = ipLimitKey(rawIp);
   if (!ip) return RL_BUSY;
   const now = Date.now();
-  const k = site + ':' + ip + ':' + rlDate();
+  const k = site + ':' + ip + ':' + rlDate(now);
   const db = env && env.PARSE_DB;
   if (db && typeof db.prepare === 'function') {
     try {
@@ -73,7 +74,7 @@ async function rateTake(env, site, rawIp, limit = RL_DAILY_LIMIT, cooldownSecs =
       ).bind(k, now, now + 2 * 86400000, now - cooldownSecs * 1000, limit).first(), RL_TIMEOUT_MS);
       if (got) return { ok: true };
       const cur = await rlWithTimeout(db.prepare('SELECT n, last FROM rate_counter WHERE k = ?').bind(k).first(), RL_TIMEOUT_MS);
-      return rlDeny(now, Number(cur && cur.last) || 0, Number(cur && cur.n) || 0, limit, cooldownSecs) || { ok: false, status: 429, msg: '解析太频繁，请稍后再试' };
+      return rlDeny(now, Number(cur && cur.last) || 0, Number(cur && cur.n) || 0, limit, cooldownSecs) || { ok: false, status: 429, retryAfter: 1, msg: '解析太频繁，请稍后再试' };
     } catch (e) { return RL_BUSY; } // D1 挂了 / 超时：拒绝，不退回 KV
   }
   return RL_BUSY; // Missing D1 is a configuration failure, including public previews.
@@ -291,16 +292,18 @@ function json(data, status = 200) {
   });
 }
 
-// Cloudflare Turnstile 人机验证：secret 配了才校验，不配则跳过（向后兼容）
-async function verifyTurnstile(token, secret, ip) {
+// 同源页面提交验证，按实际接收请求的站点核对 Siteverify 返回的域名。
+async function verifyTurnstile(token, secret, request) {
+  if (token.length > 2048) return false;
   try {
     const resp = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ secret, response: token, remoteip: ip || '' }),
+      body: new URLSearchParams({ secret, response: token, remoteip: request.headers.get('cf-connecting-ip') || '' }),
     });
+    if (!resp.ok) return false;
     const j = await resp.json();
-    return j && j.success === true;
+    return j?.success === true && j.hostname === new URL(request.url).hostname;
   } catch {
     return false;
   }
@@ -558,21 +561,14 @@ async function rankVideosBySize(videos) {
 // ---------- 解析 ----------
 async function handleParse(request, env) {
   const apiKey = (env.REDFOX_API_KEY || '').trim();
-  if (!apiKey)
-    return json(
-      {
-        ok: false,
-        error:
-          '未配置 RedFoxHub API Key：请去 redfox.hk 注册并在控制台「API密钥」创建一个 key（可与小红书站复用同一个），然后在 Cloudflare Pages → Settings → Environment variables 添加 REDFOX_API_KEY（重新部署后生效）',
-      },
-      500
-    );
+  if (!apiKey) return json({ ok: false, error: '解析服务暂不可用，请稍后重试' }, 503);
   const reqUrl = new URL(request.url);
   const shareText = reqUrl.searchParams.get('url') || '';
   if (!shareText.trim()) return json({ ok: false, error: '请先粘贴抖音分享链接' }, 400);
   // 文案里有链接但不是本站支持的域名：直接拒绝，不调用计费接口（按解析后的 hostname 判断）
   const firstLink = (String(shareText).match(/https?:\/\/[^\s"'<>]+/) || [])[0] || '';
-  if (firstLink && !isDouyinUrl(firstLink)) return json({ ok: false, error: '只支持抖音链接（douyin.com / iesdouyin.com / amemv.com）' }, 400);
+  if (!firstLink) return json({ ok: false, error: '没找到有效的链接，请粘贴抖音分享链接' }, 400);
+  if (!isDouyinUrl(firstLink)) return json({ ok: false, error: '只支持抖音链接（douyin.com / iesdouyin.com / amemv.com）' }, 400);
   // debug 输出上游数据结构，只给带管理口令的请求
   const debug = reqUrl.searchParams.get('debug') === '1' && (await isAdmin(request, env));
 
@@ -582,7 +578,7 @@ async function handleParse(request, env) {
   if (tsSecret) {
     const tsToken = reqUrl.searchParams.get('turnstile') || '';
     if (!tsToken) return json({ ok: false, error: '请先完成人机验证' }, 400);
-    const tsOk = await verifyTurnstile(tsToken, tsSecret, request.headers.get('cf-connecting-ip'));
+    const tsOk = await verifyTurnstile(tsToken, tsSecret, request);
     if (!tsOk) return json({ ok: false, error: '人机验证未通过，请重试' }, 403);
   }
 
@@ -590,7 +586,11 @@ async function handleParse(request, env) {
   const parseIp = request.headers.get('cf-connecting-ip') || '';
   const deviceId = new URL(request.url).searchParams.get('deviceId') || '';
   const rl = await rateTake(env, 'douyin', parseIp);
-  if (!rl.ok) return json({ ok: false, error: rl.msg }, rl.status);
+  if (!rl.ok) {
+    const response = json({ ok: false, error: rl.msg }, rl.status);
+    if (rl.retryAfter) response.headers.set('Retry-After', String(rl.retryAfter));
+    return response;
+  }
 
   plPass(request); // 人机验证 + 冷却 + 每日次数都过了：这次解析才记进 D1 parse_log
   try {
@@ -646,7 +646,7 @@ async function handleParse(request, env) {
     }
     return json({ ok: true, ...result });
   } catch (e) {
-    const body = { ok: false, error: e.message || '解析失败' };
+    const body = { ok: false, error: debug ? e.message : '解析失败，请检查分享链接或稍后重试' };
     if (debug && e.debug) body.debug = e.debug;
     return json(body, 502);
   }
@@ -794,7 +794,7 @@ async function handleFeedbackSubmit(request, env) {
   const tsSecret = String(env.TURNSTILE_SECRET_KEY || '').trim();
   if (tsSecret) {
     if (!tsToken) return json({ ok: false, error: '请先完成人机验证' }, 400);
-    const tsOk = await verifyTurnstile(tsToken, tsSecret, request.headers.get('cf-connecting-ip') || '');
+    const tsOk = await verifyTurnstile(tsToken, tsSecret, request);
     if (!tsOk) return json({ ok: false, error: '人机验证未通过，请重试' }, 403);
   }
 

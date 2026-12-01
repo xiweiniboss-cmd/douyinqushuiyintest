@@ -92,7 +92,7 @@ function jxParseHeaders(h) {
       <div class="jx-brand-name">抖音解析</div>
       <div class="jx-brand-sub">无水印下载</div>
     </div>
-    <p class="jx-quota">今日剩余 <b id="quotaCount">-</b> 次</p>
+    <p class="jx-quota">当前网络今日剩余 <b id="quotaCount">-</b> 次</p>
   </header>
 
   <section class="jx-hero">
@@ -970,18 +970,13 @@ var deviceId = (function(){
   };
 })();
 
-// 每日解析配额显示（注意：deviceId 声明在上方 IIFE 内部，此处直接读 localStorage，保证与解析计数用同一个 key）
+// 查询当前网络的配额，与解析接口使用相同的服务端计数。
 function refreshQuota(){
   var el = document.getElementById('quotaCount');
   if (!el) return;
-  var qurl = '/api/parse-quota';
-  try {
-    var did = localStorage.getItem('device_id');
-    if (did) qurl += '?deviceId=' + encodeURIComponent(did);
-  } catch(e){}
-  fetch(qurl).then(function(r){ return r.json(); }).then(function(j){
-    if (j && j.ok && typeof j.remaining === 'number') el.textContent = j.remaining;
-  }).catch(function(){});
+  fetch('/api/parse-quota').then(function(r){ return r.json(); }).then(function(j){
+    el.textContent = j && j.ok && typeof j.remaining === 'number' ? j.remaining : '-';
+  }).catch(function(){ el.textContent = '-'; });
 }
 refreshQuota();
 </script>
