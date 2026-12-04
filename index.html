@@ -572,17 +572,25 @@ var deviceId = (function(){
       grid.className = 'grid';
       mediaBox.appendChild(grid);
       d.images.forEach(function(src, i){
+        var fname = fileName((d.title || 'image') + '_' + (i + 1), 'jpg');
         var img = document.createElement('img');
         img.alt = '图片' + (i + 1);
         img.loading = 'lazy';
+        img.decoding = 'async';
+        img.referrerPolicy = 'no-referrer';
+        // 图文预览优先直链，被防盗链拦截再回退流式代理（不再全量先拉 Blob）
+        img.onerror = function(){
+          img.onerror = null;
+          img.src = dlProxy(src, fname, true);
+        };
+        img.src = src;
         grid.appendChild(img);
-        blobUrl(src, fileName((d.title || 'image') + '_' + (i + 1), 'jpg')).then(function(objUrl){ img.src = objUrl; }).catch(function(){});
         img.onclick = function(){
-          blobUrl(src, fileName((d.title || 'image') + '_' + (i + 1), 'jpg')).then(function(objUrl){
+          blobUrl(src, fname).then(function(objUrl){
             var a = document.createElement('a');
-            a.href = objUrl; a.download = fileName((d.title || 'image') + '_' + (i + 1), 'jpg');
+            a.href = objUrl; a.download = fname;
             document.body.appendChild(a); a.click();
-            setTimeout(function(){ document.body.removeChild(a); }, 2000);
+            setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(objUrl); }, 2000);
           }).catch(function(){ showError('图片下载失败，请稍后重试。'); });
         };
       });
