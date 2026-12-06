@@ -1270,9 +1270,9 @@ footer a:hover { color: var(--jx-secondary); }
 @media (prefers-reduced-motion: no-preference) {
   .jx-hero { animation: jx-enter var(--jx-enter) var(--jx-ease) both; }
 
-  #fbWrap.show .sheet { animation: jx-sheet 200ms var(--jx-ease); }
+  #fbWrap.show .sheet { animation: jx-sheet 320ms var(--jx-ease) both; will-change: transform; }
 
-  #fbWrap.show .backdrop { animation: jx-fade var(--jx-fast) linear; }
+  #fbWrap.show .backdrop { animation: jx-fade 220ms ease-out both; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1290,8 +1290,8 @@ footer a:hover { color: var(--jx-secondary); }
 }
 
 @keyframes jx-sheet {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }
 
 @keyframes jx-fade {
@@ -1315,12 +1315,12 @@ footer a:hover { color: var(--jx-secondary); }
 }
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 720px) {
-  #fbWrap.show .sheet.fb-sheet { animation: fb-card 200ms var(--jx-ease); }
+  #fbWrap.show .sheet.fb-sheet { animation: fb-card 320ms var(--jx-ease) both; will-change: transform, opacity; }
 }
 
 @keyframes fb-card {
-  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
-  to { opacity: 1; transform: translateX(-50%); }
+  from { opacity: 0; transform: translateX(-50%) translateY(calc(100% + 24px)); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
 /* 工作区：平台色用于输入焦点和操作区。 */
