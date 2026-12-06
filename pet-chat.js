@@ -9,6 +9,8 @@
   var INPUT_ID = (scriptEl && scriptEl.getAttribute('data-input')) || 'urlInput';
   var SESS_KEY = 'cl_chat_sess_' + SITE + '_v1';
   var POS_KEY = 'cl_pet_pos_' + SITE + '_v1';
+  var PET_ASSET_PATH = '/api/pet/';
+  var PET_ASSET_VERSION = '?v=2';
   var LINES = [
     '博士，遇到什么问题了吗？',
     '解析卡壳还是保存不了？跟我说说，我帮你接通站长！',
@@ -21,6 +23,7 @@
     '#clPetWrap *,#clChatWrap *,#clImgZoom *{box-sizing:border-box;}',
     '#clPetWrap{position:fixed;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:42;display:flex;flex-direction:column;align-items:flex-end;pointer-events:none;}',
     '#clPetWrap.is-left{align-items:flex-start;}',
+    '#clPetWrap.is-dragging{will-change:transform;}',
     '.cl-prompt{pointer-events:auto;position:relative;width:min(264px,calc(100vw - 28px));margin-bottom:8px;padding:12px 14px;border-radius:16px;border:1px solid var(--jx-line-strong,var(--line-strong,rgba(31,27,22,.22)));background:var(--jx-card,var(--card,#fbf7eb));color:var(--jx-text,var(--text,#1f1b16));box-shadow:0 12px 32px rgba(31,27,22,.16);animation:clPop .22s cubic-bezier(.16,1,.3,1) both;transform-origin:bottom right;}',
     '#clPetWrap.is-left .cl-prompt{transform-origin:bottom left;}',
     '.cl-prompt[hidden]{display:none !important;}',
@@ -42,13 +45,14 @@
     '.cl-prompt-cta:active{transform:scale(.96);}',
     '#clPetBtn{pointer-events:auto;position:relative;padding:0;border:none;background:transparent;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;display:grid;place-items:center;transition:transform .16s;}',
     '#clPetBtn:active{cursor:grabbing;transform:scale(.96);}',
-    '#clPetImg{display:block;width:108px;height:auto;max-height:108px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 6px 14px rgba(31,27,22,.22));}',
-    '#clPetImg[hidden]{display:none !important;}',
+    '.cl-pet-visual{display:block;width:108px;height:auto;max-height:108px;object-fit:contain;pointer-events:none;}',
+    '.cl-pet-visual[hidden]{display:none !important;}',
+    '#clPetWrap.is-dragging #clPetBtn{transition:none;transform:none;}',
     '#clPetFallback{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--jx-line-strong,var(--line-strong,rgba(31,27,22,.22)));background:var(--jx-card,var(--card,#fbf7eb));color:var(--jx-text,var(--text,#1f1b16));box-shadow:0 8px 24px rgba(31,27,22,.12);font:600 14px/1 inherit;}',
     '#clPetFallback[hidden]{display:none !important;}',
     '#clPetBadge{position:absolute;top:2px;right:4px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#e11d48;color:#fff;font:700 11px/18px ui-monospace,monospace;text-align:center;box-shadow:0 2px 8px rgba(225,29,72,.45);border:2px solid var(--jx-card,var(--card,#fbf7eb));pointer-events:none;}',
     '#clPetBadge[hidden]{display:none !important;}',
-    '@media (max-width:560px){#clPetImg{width:86px;max-height:86px;}}',
+    '@media (max-width:560px){.cl-pet-visual{width:86px;max-height:86px;}}',
     '#clChatWrap{display:none;position:fixed;inset:0;z-index:80;}',
     '#clChatWrap.show{display:block;}',
     '#clChatWrap .cl-backdrop{position:absolute;inset:0;background:rgba(31,27,22,.38);}',
@@ -92,6 +96,7 @@
     '#clChatSendBtn{height:40px;padding:0 16px;border:none;border-radius:10px;background:var(--jx-accent,var(--brand,#d3123a));color:#fff;font:600 14px/1 inherit;flex:none;cursor:pointer;}',
     '#clChatSendBtn:disabled{opacity:.6;cursor:not-allowed;}',
     '@media (min-width:720px){#clChatWrap .cl-sheet{left:auto;right:24px;bottom:24px;width:min(410px,calc(100vw - 48px));margin:0;border-radius:18px;box-shadow:0 18px 50px rgba(31,27,22,.18);animation:clChatCard .24s cubic-bezier(.16,1,.3,1) both;}@keyframes clChatCard{from{transform:translateY(24px) scale(.97);opacity:0;}to{transform:none;opacity:1;}}}',
+    '@media (prefers-reduced-motion:reduce){#clPetWrap .cl-prompt,#clChatWrap .cl-sheet{animation:none;}#clPetBtn,.cl-prompt-cta{transition:none;}#clPetBtn:active,.cl-prompt-cta:active{transform:none;}}',
     '#clImgZoom{display:none;position:fixed;inset:0;z-index:95;background:rgba(20,18,15,.92);align-items:center;justify-content:center;padding:24px;}',
     '#clImgZoom.show{display:flex;}',
     '#clImgZoom img{max-width:100%;max-height:86vh;object-fit:contain;border-radius:8px;}',
@@ -117,7 +122,8 @@
           '</div>' +
         '</div>' +
         '<button type="button" id="clPetBtn" aria-label="点击可露希尔发起在线反馈" title="点击可露希尔在线反馈（可拖拽移动）">' +
-          '<img id="clPetImg" src="/api/pet/idle.webp" alt="可露希尔">' +
+          '<img id="clPetImg" class="cl-pet-visual" width="156" height="132" alt="可露希尔">' +
+          '<canvas id="clPetStill" class="cl-pet-visual" hidden aria-hidden="true"></canvas>' +
           '<span id="clPetFallback" hidden>在线反馈</span>' +
           '<span id="clPetBadge" hidden>0</span>' +
         '</button>' +
@@ -156,6 +162,7 @@
     var petWrap = $c('clPetWrap');
     var petBtn = $c('clPetBtn');
     var petImg = $c('clPetImg');
+    var petStill = $c('clPetStill');
     var petFallback = $c('clPetFallback');
     var petBadge = $c('clPetBadge');
     var promptBox = $c('clPetPrompt');
@@ -211,10 +218,13 @@
     var pollTimer = null;
     var statusTimer = null;
     var petClipTimer = null;
+    var petClipRequest = 0;
     var sending = false;
     var pickFile = null;
     var pickUrl = '';
-    var imgOk = true;
+    var petMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var idlePetUrl = PET_ASSET_PATH + 'idle.webp' + PET_ASSET_VERSION;
+    var petClips = Object.create(null);
 
     /* ---------- Cloudflare Turnstile 人机验证（发消息前） ---------- */
     var tsKeyP = null;
@@ -339,24 +349,83 @@
     }
 
     petImg.addEventListener('error', function () {
-      imgOk = false;
+      if (petImg.getAttribute('src') !== idlePetUrl) {
+        petImg.src = idlePetUrl;
+        return;
+      }
       petImg.hidden = true;
+      petStill.hidden = true;
       petFallback.hidden = false;
     });
-    petImg.addEventListener('load', function () {
-      if (imgOk && !petImg._preloaded) {
-        petImg._preloaded = true;
-        ['/api/pet/interact.webp', '/api/pet/happy.webp'].forEach(function (u) { var i = new Image(); i.src = u; });
+
+    function updatePetMotion() {
+      if (!petImg.naturalWidth || petImg.getAttribute('src') !== idlePetUrl) return;
+      if (petMotion.matches) {
+        var context = petStill.getContext('2d');
+        if (context) {
+          petStill.width = petImg.naturalWidth;
+          petStill.height = petImg.naturalHeight;
+          // Canvas uses the default frame of an animated image.
+          context.drawImage(petImg, 0, 0);
+          petStill.hidden = false;
+          petImg.hidden = true;
+          return;
+        }
       }
+      petImg.hidden = false;
+      petStill.hidden = true;
+    }
+    petImg.addEventListener('load', function () {
+      petFallback.hidden = true;
+      updatePetMotion();
     });
+    function showIdlePet() {
+      if (petImg.getAttribute('src') !== idlePetUrl) petImg.src = idlePetUrl;
+      else updatePetMotion();
+    }
+    function resetPetClip() {
+      petClipRequest++;
+      clearTimeout(petClipTimer);
+      showIdlePet();
+    }
+    if (petMotion.addEventListener) petMotion.addEventListener('change', resetPetClip);
+    else petMotion.addListener(resetPetClip);
+
+    function loadPetClip(clip) {
+      if (!petClips[clip]) {
+        petClips[clip] = new Promise(function (resolve, reject) {
+          var img = new Image();
+          img.onload = function () { resolve(img); };
+          img.onerror = reject;
+          img.src = PET_ASSET_PATH + clip + PET_ASSET_VERSION;
+        }).catch(function () {
+          delete petClips[clip];
+        });
+      }
+      return petClips[clip];
+    }
+
+    // Give the idle image priority over the optional click animation.
+    petImg.addEventListener('load', function () {
+      var warm = function () {
+        if (!document.hidden && !petMotion.matches && !(navigator.connection && navigator.connection.saveData)) {
+          loadPetClip('interact.webp');
+        }
+      };
+      if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1500 });
+      else setTimeout(warm, 300);
+    }, { once: true });
+    petImg.src = idlePetUrl;
 
     function playPetClip(clip, ms) {
-      if (!imgOk) return;
-      clearTimeout(petClipTimer);
-      petImg.src = '/api/pet/' + clip;
-      petClipTimer = setTimeout(function () {
-        if (imgOk) petImg.src = '/api/pet/idle.webp';
-      }, ms || 2600);
+      if (petMotion.matches || document.hidden) return;
+      var request = ++petClipRequest;
+      loadPetClip(clip).then(function (img) {
+        if (!img || request !== petClipRequest || document.hidden) return;
+        clearTimeout(petClipTimer);
+        petImg.src = img.getAttribute('src');
+        petClipTimer = setTimeout(showIdlePet, ms);
+      });
     }
 
     function paintOnline(on) {
@@ -680,14 +749,6 @@
       chatInput.focus();
     };
 
-    function clampPet(x, y) {
-      var r = petBtn.getBoundingClientRect();
-      var w = r.width || 96, h = r.height || 96;
-      return {
-        x: Math.min(Math.max(8, x), window.innerWidth - w - 8),
-        y: Math.min(Math.max(12, y), window.innerHeight - h - 12),
-      };
-    }
     function applyPetPos(side, bottom) {
       petWrap.style.top = 'auto';
       petWrap.style.bottom = Math.min(Math.max(12, bottom), Math.max(16, window.innerHeight - 120)) + 'px';
@@ -708,40 +769,66 @@
       }
     } catch (e) {}
 
-    var sx = 0, sy = 0, ox = 0, oy = 0, moved = false, dragging = false;
+    var drag = null;
+    var dragFrame = null;
+    var moved = false;
     petBtn.addEventListener('pointerdown', function (e) {
-      dragging = true; moved = false;
+      if (drag || e.button !== 0) return;
+      moved = false;
       var r = petBtn.getBoundingClientRect();
-      ox = r.left; oy = r.top; sx = e.clientX; sy = e.clientY;
+      var width = petBtn.offsetWidth;
+      var height = petBtn.offsetHeight;
+      var left = r.left + (r.width - width) / 2;
+      var top = r.top + (r.height - height) / 2;
+      drag = {
+        pointerId: e.pointerId,
+        startX: e.clientX, startY: e.clientY,
+        left: left, top: top, width: width, height: height,
+        x: left, y: top,
+      };
       try { petBtn.setPointerCapture(e.pointerId); } catch (err) {}
     });
-    petBtn.addEventListener('pointermove', function (e) {
-      if (!dragging) return;
-      var dx = e.clientX - sx, dy = e.clientY - sy;
-      if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+    function movePet(e) {
+      if (!drag || e.pointerId !== drag.pointerId) return;
+      var dx = e.clientX - drag.startX;
+      var dy = e.clientY - drag.startY;
+      if (!moved) {
+        if (Math.abs(dx) + Math.abs(dy) <= 6) return;
+        moved = true;
+        promptBox.hidden = true;
+        petWrap.classList.add('is-dragging');
+      }
+      drag.x = Math.max(8, Math.min(drag.left + dx, window.innerWidth - drag.width - 8));
+      drag.y = Math.max(12, Math.min(drag.top + dy, window.innerHeight - drag.height - 12));
+      if (dragFrame !== null) return;
+      dragFrame = requestAnimationFrame(function () {
+        dragFrame = null;
+        petWrap.style.transform = 'translate(' + (drag.x - drag.left) + 'px,' + (drag.y - drag.top) + 'px)';
+      });
+    }
+    function endDrag(e) {
+      if (!drag || e.pointerId !== drag.pointerId) return;
+      if (e.type === 'pointerup' && moved) movePet(e);
+      var position = drag;
+      drag = null;
+      if (dragFrame !== null) {
+        cancelAnimationFrame(dragFrame);
+        dragFrame = null;
+      }
       if (!moved) return;
-      promptBox.hidden = true;
-      var p = clampPet(ox + dx, oy + dy);
-      var r = petBtn.getBoundingClientRect();
-      petWrap.style.left = p.x + 'px';
-      petWrap.style.right = 'auto';
-      petWrap.style.top = 'auto';
-      petWrap.style.bottom = Math.max(12, window.innerHeight - p.y - (r.height || 96)) + 'px';
-    });
-    function endDrag() {
-      if (!dragging) return;
-      dragging = false;
-      if (!moved) return;
-      var r = petBtn.getBoundingClientRect();
-      var side = (r.left + r.width / 2 < window.innerWidth / 2) ? 'left' : 'right';
-      var bottom = Math.max(12, window.innerHeight - r.bottom);
+      var side = (position.x + position.width / 2 < window.innerWidth / 2) ? 'left' : 'right';
+      var bottom = Math.max(12, window.innerHeight - position.y - position.height);
+      petWrap.style.transform = '';
+      petWrap.classList.remove('is-dragging');
       applyPetPos(side, bottom);
       try { localStorage.setItem(POS_KEY, JSON.stringify({ side: side, bottom: Math.round(bottom) })); } catch (e) {}
     }
+    petBtn.addEventListener('pointermove', movePet);
     petBtn.addEventListener('pointerup', endDrag);
     petBtn.addEventListener('pointercancel', endDrag);
-    petBtn.addEventListener('click', function () {
-      if (moved) { moved = false; return; }
+    petBtn.addEventListener('lostpointercapture', endDrag);
+    petBtn.addEventListener('click', function (e) {
+      if (moved && e.detail !== 0) { moved = false; return; }
       if (!promptBox.hidden) { promptBox.hidden = true; return; }
       playPetClip('interact.webp', 2600);
       promptText.textContent = LINES[lineIdx % LINES.length];
@@ -774,6 +861,7 @@
       }, 25000);
     }
     document.addEventListener('visibilitychange', function () {
+      if (document.hidden) resetPetClip();
       if (!document.hidden) {
         if (chatOpen) pollMessages(false);
         else if (sess) refreshStatus(true);
