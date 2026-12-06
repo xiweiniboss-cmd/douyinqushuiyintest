@@ -1788,14 +1788,20 @@ function createLiveChat(site, opts = {}) {
     return '';
   }
 
-  async function isAdminOnline(db) {
+  async function getAdminPresence(db) {
     try {
       const r = await db.prepare("SELECT last_seen FROM chat_presence WHERE k = 'admin'").first();
-      const ts = Number(r && r.last_seen) || 0;
-      return ts > 0 && now() - ts < ONLINE_WINDOW_MS;
-    } catch {
-      return false;
-    }
+      // A negative timestamp preserves the last heartbeat after explicit logout.
+      const ts = Number(r && r.last_seen);
+      if (Number.isFinite(ts) && ts !== 0) {
+        const age = Math.max(0, now() - Math.abs(ts));
+        return {
+          adminOnline: ts > 0 && age < ONLINE_WINDOW_MS,
+          adminLastSeenMinutesAgo: Math.floor(age / 60000),
+        };
+      }
+    } catch {}
+    return { adminOnline: false, adminLastSeenMinutesAgo: null };
   }
 
   async function authSession(db, sid, token) {
@@ -1942,7 +1948,7 @@ function createLiveChat(site, opts = {}) {
     const sp = new URL(request.url).searchParams;
     const sid = sp.get('sessionId') || '';
     const token = lcTokenFor(request, sid);
-    const adminOnline = await isAdminOnline(db);
+    const adminPresence = await getAdminPresence(db);
     const humanRequired = lcTurnstileRequired(env);
     let unreadUser = 0, sessionStatus = '', exists = false, humanVerified = !humanRequired;
     if (sid && token) {
@@ -1956,7 +1962,7 @@ function createLiveChat(site, opts = {}) {
         }
       }
     }
-    return lcJson({ ok: true, adminOnline, unreadUser, sessionStatus, exists, humanRequired, humanVerified });
+    return lcJson({ ok: true, ...adminPresence, unreadUser, sessionStatus, exists, humanRequired, humanVerified });
   }
 
   async function handleMessages(request, env) {
@@ -1969,10 +1975,10 @@ function createLiveChat(site, opts = {}) {
     const sid = sp.get('sessionId') || '';
     const token = lcTokenFor(request, sid);
     const afterId = Math.max(0, parseInt(sp.get('afterId') || '0', 10) || 0);
-    const adminOnline = await isAdminOnline(db);
+    const adminPresence = await getAdminPresence(db);
     const auth = await authSession(db, sid, token);
     if (!auth.ok) return lcJson({ ok: false, error: '会话校验失败' }, 403);
-    if (!auth.exists) return lcJson({ ok: true, exists: false, adminOnline, status: '', messages: [] });
+    if (!auth.exists) return lcJson({ ok: true, exists: false, ...adminPresence, status: '', messages: [] });
     const rows = await db.prepare(
       'SELECT id, sender, body, att_key, att_type, att_name, att_size, created_at FROM chat_messages WHERE session_id = ? AND id > ? ORDER BY id ASC LIMIT 100'
     ).bind(sid, afterId).all();
@@ -1990,7 +1996,7 @@ function createLiveChat(site, opts = {}) {
       try { await db.prepare('UPDATE chat_sessions SET unread_user = 0 WHERE id = ?').bind(sid).run(); } catch {}
     }
     return lcJson(
-      { ok: true, exists: true, status: auth.row.status || 'open', adminOnline, messages: list },
+      { ok: true, exists: true, status: auth.row.status || 'open', ...adminPresence, messages: list },
       200,
       { 'Set-Cookie': lcMakeAuthCookie(sid, token) }
     );
@@ -2139,14 +2145,14 @@ function createLiveChat(site, opts = {}) {
       return lcJson({ ok: false, error: '消息保存失败，请稍后重试' }, 500);
     }
 
-    const adminOnline = await isAdminOnline(db);
+    const adminPresence = await getAdminPresence(db);
     const cookieToken = newToken || token;
     return lcJson(
       {
         ok: true,
         sessionId: activeSid,
         ...(newToken ? { token: newToken } : {}),
-        adminOnline,
+        ...adminPresence,
         humanVerified: true,
         message: { id: msgId, sender: 'user', body, attKey, attType, attName, attSize, createdAt: t },
       },

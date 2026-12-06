@@ -210,7 +210,6 @@
 
     var lineIdx = 0;
     var chatOpen = false;
-    var adminOnline = false;
     var humanRequired = true;
     var humanVerified = false;
     var lastMsgId = 0;
@@ -428,13 +427,24 @@
       });
     }
 
-    function paintOnline(on) {
-      adminOnline = !!on;
+    function formatLastSeen(minutes) {
+      if (minutes < 1) return '站长刚刚在线';
+      if (minutes < 60) return '站长 ' + minutes + ' 分钟前在线';
+      if (minutes < 1440) return '站长 ' + Math.floor(minutes / 60) + ' 小时前在线';
+      return '站长 ' + Math.floor(minutes / 1440) + ' 天前在线';
+    }
+
+    function paintOnline(status) {
+      var on = !!status.adminOnline;
+      var minutes = status.adminLastSeenMinutesAgo;
+      var label = '站长暂离 · 留言后上线必回';
+      if (on) label = '站长在线 · 可实时回复';
+      else if (Number.isFinite(minutes) && minutes >= 0) label = formatLastSeen(minutes);
       [promptOnline, chatOnlineTag].forEach(function (el) {
         if (!el) return;
-        el.classList.toggle('on', adminOnline);
+        el.classList.toggle('on', on);
         var sp = el.querySelector('span');
-        if (sp) sp.textContent = adminOnline ? '站长在线 · 可实时回复' : '站长暂离 · 留言后上线必回';
+        if (sp && sp.textContent !== label) sp.textContent = label;
       });
     }
 
@@ -556,7 +566,7 @@
         var r = await fetch(u, { headers: hdr, cache: 'no-store', credentials: 'same-origin' });
         var j = await r.json().catch(function () { return null; });
         if (!j || !j.ok) return;
-        paintOnline(j.adminOnline);
+        paintOnline(j);
         if (typeof j.humanRequired === 'boolean') humanRequired = j.humanRequired;
         if (typeof j.humanVerified === 'boolean') humanVerified = j.humanVerified;
         if (chatOpen) {
@@ -589,7 +599,7 @@
           if (r.status === 403) { saveSess(null); lastMsgId = 0; renderedIds = {}; humanVerified = false; }
           return;
         }
-        paintOnline(j.adminOnline);
+        paintOnline(j);
         if (j.exists === false) { saveSess(null); lastMsgId = 0; renderedIds = {}; humanVerified = false; return; }
         var gotAdmin = false, added = false;
         (j.messages || []).forEach(function (m) {
@@ -699,7 +709,7 @@
         }
         if (j.sessionId && j.token) saveSess({ sessionId: j.sessionId, token: j.token });
         if (j.humanVerified) { humanVerified = true; hideTurnstileBox(); }
-        paintOnline(j.adminOnline);
+        paintOnline(j);
         chatInput.value = '';
         clearPick();
         if (j.message) { appendMsg(j.message); scrollBottom(true); }
@@ -835,6 +845,7 @@
       lineIdx++;
       promptBox.hidden = false;
       refreshStatus(false);
+      startStatusPoll();
     });
 
     window.__clOpenChat = openChat;
@@ -854,9 +865,9 @@
 
     function startStatusPoll() {
       clearTimeout(statusTimer);
-      if (!sess) return;
+      if (!sess && promptBox.hidden) return;
       statusTimer = setTimeout(async function () {
-        if (!document.hidden && !chatOpen && sess) await refreshStatus(true);
+        if (!document.hidden && !chatOpen && (sess || !promptBox.hidden)) await refreshStatus(true);
         startStatusPoll();
       }, 25000);
     }
@@ -864,7 +875,7 @@
       if (document.hidden) resetPetClip();
       if (!document.hidden) {
         if (chatOpen) pollMessages(false);
-        else if (sess) refreshStatus(true);
+        else if (sess || !promptBox.hidden) refreshStatus(true);
       }
     });
     refreshStatus(true);
