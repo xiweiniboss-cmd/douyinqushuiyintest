@@ -878,8 +878,8 @@ footer a:hover { color: var(--jx-secondary); }
   align-items: center;
   gap: 8px;
   width: auto;
-  height: 40px;
-  padding: 0 14px 0 6px;
+  height: 46px;
+  padding: 0 18px 0 8px;
   border: 1px solid var(--jx-hairline-strong);
   border-radius: 999px;
   background: color-mix(in srgb, var(--jx-surface) 78%, transparent);
@@ -887,10 +887,11 @@ footer a:hover { color: var(--jx-secondary); }
   box-shadow: var(--jx-shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(16px) saturate(1.2);
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0;
+  white-space: nowrap;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -913,8 +914,8 @@ footer a:hover { color: var(--jx-secondary); }
 }
 
 #fbBtn .fb-mark {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -925,9 +926,9 @@ footer a:hover { color: var(--jx-secondary); }
   pointer-events: none;
 }
 
-#fbBtn .fb-mark svg { display: block; }
+#fbBtn .fb-mark svg { display: block; width: 16px; height: 16px; }
 
-#fbBtn .fb-label { pointer-events: none; padding-right: 2px; }
+#fbBtn .fb-label { pointer-events: none; padding-right: 2px; white-space: nowrap; }
 
 #fbWrap {
   display: none;
@@ -1591,7 +1592,7 @@ body { background-color: var(--jx-paper); background-image: radial-gradient(elli
 
 /* ==========================================================================
    界面复核修正（2026-11-24）
-   输入控件边界对比 ≥3:1；手机上「反馈」收成圆钮并在页尾留位。
+   输入控件边界对比 ≥3:1；手机上保留「反馈」文字胶囊并在页尾留位。
    ========================================================================== */
 
 .jx-field,
@@ -1608,8 +1609,6 @@ body { background-color: var(--jx-paper); background-image: radial-gradient(elli
 }
 
 @media (max-width: 600px) {
-  /* 保留可拖动；手机上收成 44px 圆钮，少挡内容，页尾留出它的位置。 */
-  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  #fbBtn { width: 44px; height: 44px; padding: 0; justify-content: center; gap: 0; }
-  #fbBtn .fb-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* 保留可拖动与「反馈」文字显示，页尾留出悬浮按钮位置。 */
+  body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
