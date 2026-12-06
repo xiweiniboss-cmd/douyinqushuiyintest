@@ -10,7 +10,7 @@
   var SESS_KEY = 'cl_chat_sess_' + SITE + '_v1';
   var POS_KEY = 'cl_pet_pos_' + SITE + '_v1';
   var PET_ASSET_PATH = '/api/pet/';
-  var PET_ASSET_VERSION = '?v=2';
+  var PET_ASSET_VERSION = '?v=3';
   var LINES = [
     '博士，遇到什么问题了吗？',
     '解析卡壳还是保存不了？跟我说说，我帮你接通站长！',
@@ -122,7 +122,7 @@
           '</div>' +
         '</div>' +
         '<button type="button" id="clPetBtn" aria-label="点击可露希尔发起在线反馈" title="点击可露希尔在线反馈（可拖拽移动）">' +
-          '<img id="clPetImg" class="cl-pet-visual" width="156" height="132" alt="可露希尔">' +
+          '<img id="clPetImg" class="cl-pet-visual" width="324" height="274" alt="可露希尔">' +
           '<canvas id="clPetStill" class="cl-pet-visual" hidden aria-hidden="true"></canvas>' +
           '<span id="clPetFallback" hidden>在线反馈</span>' +
           '<span id="clPetBadge" hidden>0</span>' +
