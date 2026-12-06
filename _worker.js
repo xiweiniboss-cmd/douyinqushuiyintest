@@ -1630,44 +1630,84 @@ const pl = createParseLog('douyin', { valid: (t) => { const l = (String(t).match
 
 // ==== live-chat v1 BEGIN ====
 function createLiveChat(site, opts = {}) {
-  const SAFE_ATTACH_TYPE = /^(image\/(png|jpe?g|pjpeg|gif|webp|heic|heif|avif|bmp)|video\/[a-z0-9.+-]+)$/i;
+  const SAFE_SITE = /^[a-z0-9_-]{1,32}$/.test(String(site || '')) ? String(site) : 'other';
   const TYPE_TO_EXT = {
     'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/pjpeg': 'jpg',
     'image/gif': 'gif', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif',
     'image/avif': 'avif', 'image/bmp': 'bmp',
     'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/ogg': 'ogv',
-    'video/x-matroska': 'mkv', 'video/x-m4v': 'm4v', 'video/3gpp': '3gp',
+    'video/x-matroska': 'mkv', 'video/x-m4v': 'm4v', 'video/3gpp': '3gp', 'video/3gpp2': '3g2',
   };
   const PET_FILES = new Set(['idle.webp', 'interact.webp', 'happy.webp']);
   const SID_RE = /^ch_[a-z0-9_]{6,64}$/;
   const TOKEN_RE = /^[a-f0-9]{32,96}$/;
+  const CHAT_COOKIE = 'cl_chat_auth';
   const FILE_MAX = 20 * 1024 * 1024;
+  const JSON_BODY_MAX = 16 * 1024;
+  const FORM_BODY_MAX = FILE_MAX + 512 * 1024;
   const BODY_MAX = 2000;
   const ONLINE_WINDOW_MS = 35000;
   const DAILY_MSG_LIMIT = 120;
+  const DAILY_SESSION_LIMIT = 10;
+  const DAILY_UPLOAD_LIMIT = 20;
   const MSG_COOLDOWN_MS = 1200;
+  const HUMAN_PASS_TTL_MS = 15 * 60 * 1000;
   const now = opts.now || (() => Date.now());
 
-  const lcJson = (data, status = 200) =>
-    new Response(JSON.stringify(data), {
-      status,
-      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+  const lcJson = (data, status = 200, extraHeaders) => {
+    const h = new Headers({
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
     });
+    if (extraHeaders) {
+      for (const [k, v] of Object.entries(extraHeaders)) h.append(k, v);
+    }
+    return new Response(JSON.stringify(data), { status, headers: h });
+  };
 
   const lcStr = (v, n) => String(v == null ? '' : v).slice(0, n);
   const lcCleanPreview = (v) =>
-    Array.from(String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim())
+    Array.from(String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim())
       .slice(0, 120)
       .join('');
 
-  function lcSafePage(p) {
+  const lcCleanName = (v, fallback) => {
+    let s = String(v == null ? '' : v).split(/[\/\\]/).pop() || '';
+    s = s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff"<>|:*?]/g, '').replace(/\s+/g, ' ').trim();
+    return (s || fallback || 'file').slice(0, 120);
+  };
+
+  const lcFlag = (v) => /^(1|true|yes|on)$/i.test(String(v == null ? '' : v).trim());
+  const lcNormType = (t) => String(t || '').toLowerCase().split(';')[0].trim();
+  const lcSafeType = (t) => Object.prototype.hasOwnProperty.call(TYPE_TO_EXT, lcNormType(t));
+
+  function lcMatchMagic(type, bytes) {
+    if (!bytes || bytes.length < 4) return false;
+    const t = lcNormType(type);
+    const hasFtyp = () => bytes.length >= 8 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+    if (t === 'image/png') return bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47 && bytes[4] === 0x0D && bytes[5] === 0x0A && bytes[6] === 0x1A && bytes[7] === 0x0A;
+    if (t === 'image/jpeg' || t === 'image/jpg' || t === 'image/pjpeg') return bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF;
+    if (t === 'image/gif') return bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38;
+    if (t === 'image/webp') return bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+    if (t === 'image/bmp') return bytes[0] === 0x42 && bytes[1] === 0x4D;
+    if (t === 'image/heic' || t === 'image/heif' || t === 'image/avif') return hasFtyp();
+    if (t === 'video/mp4' || t === 'video/quicktime' || t === 'video/x-m4v' || t === 'video/3gpp' || t === 'video/3gpp2') return hasFtyp();
+    if (t === 'video/webm' || t === 'video/x-matroska') return bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3;
+    if (t === 'video/ogg') return bytes[0] === 0x4F && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53;
+    return false;
+  }
+
+  function lcSafePage(p, ownOrigin) {
     p = lcStr(p, 300).trim();
     try {
       const u = new URL(p);
-      return u.protocol === 'https:' || u.protocol === 'http:' ? p : '';
-    } catch {
-      return '';
-    }
+      if ((u.protocol === 'https:' || u.protocol === 'http:') && u.origin === ownOrigin) {
+        return (u.origin + u.pathname).slice(0, 300);
+      }
+    } catch {}
+    return (ownOrigin + '/').slice(0, 300);
   }
 
   function lcIpKey(ip) {
@@ -1713,12 +1753,39 @@ function createLiveChat(site, opts = {}) {
     return out;
   }
 
-  function lcSameOrigin(request) {
+  function lcSameOrigin(request, requireProof) {
     const sfs = request.headers.get('Sec-Fetch-Site');
     if (sfs && sfs !== 'same-origin') return false;
     const o = request.headers.get('Origin');
-    if (o && o !== new URL(request.url).origin) return false;
+    const own = new URL(request.url).origin;
+    if (o && o !== own) return false;
+    if (requireProof && !o && sfs !== 'same-origin') return false;
     return true;
+  }
+
+  function lcReadAuthCookie(request) {
+    const raw = request.headers.get('Cookie') || '';
+    for (const part of raw.split(';')) {
+      const idx = part.indexOf('=');
+      if (idx > 0 && part.slice(0, idx).trim() === CHAT_COOKIE) {
+        const val = part.slice(idx + 1).trim();
+        const dot = val.indexOf('.');
+        if (dot > 0) return { sid: val.slice(0, dot), token: val.slice(dot + 1) };
+      }
+    }
+    return { sid: '', token: '' };
+  }
+
+  function lcMakeAuthCookie(sid, token) {
+    return CHAT_COOKIE + '=' + sid + '.' + token + '; Path=/api/chat; Max-Age=2592000; HttpOnly; Secure; SameSite=Strict';
+  }
+
+  function lcTokenFor(request, sid) {
+    const hdr = request.headers.get('X-Chat-Token') || '';
+    if (hdr) return hdr;
+    const ck = lcReadAuthCookie(request);
+    if (ck.sid && ck.token && (!sid || ck.sid === sid)) return ck.token;
+    return '';
   }
 
   async function isAdminOnline(db) {
@@ -1759,26 +1826,99 @@ function createLiveChat(site, opts = {}) {
     }
   }
 
-  async function takeMsgQuota(db, rawIp) {
+  function lcTurnstileRequired(env) {
+    return !(env && lcFlag(env.TURNSTILE_DISABLED));
+  }
+
+  async function hasHumanPass(db, sid, rawIp) {
     const ip = lcIpKey(rawIp);
-    if (!ip) return { ok: true };
+    if (!sid || !ip) return false;
+    try {
+      const r = await db.prepare('SELECT exp FROM rate_counter WHERE k = ?').bind('chat_hp:' + sid + ':' + ip).first();
+      return !!(r && Number(r.exp) > now());
+    } catch {
+      return false;
+    }
+  }
+
+  async function grantHumanPass(db, sid, rawIp) {
+    const ip = lcIpKey(rawIp);
+    if (!sid || !ip) return;
     const t = now();
-    const day = new Date(t + 8 * 3600 * 1000).toISOString().slice(0, 10);
-    const k = 'chat:' + ip + ':' + day;
-    const cutoff = t - MSG_COOLDOWN_MS;
+    try {
+      await db.prepare(
+        'INSERT INTO rate_counter (k, n, last, exp) VALUES (?, 1, ?, ?) ' +
+        'ON CONFLICT(k) DO UPDATE SET n = n + 1, last = excluded.last, exp = excluded.exp'
+      ).bind('chat_hp:' + sid + ':' + ip, t, t + HUMAN_PASS_TTL_MS).run();
+    } catch {}
+  }
+
+  async function verifyTurnstile(token, env, request) {
+    const secret = String((env && env.TURNSTILE_SECRET_KEY) || '').trim();
+    if (!secret) return { ok: false, status: 503, code: 'HUMAN_UNAVAILABLE', error: '人机验证未就绪，请稍后再试' };
+    token = String(token || '').trim();
+    if (!token || token.length > 2048) return { ok: false, status: 400, code: 'HUMAN_REQUIRED', error: '请先完成人机验证后再发送' };
+    try {
+      const fd = new URLSearchParams();
+      fd.set('secret', secret);
+      fd.set('response', token);
+      const ip = request.headers.get('cf-connecting-ip') || '';
+      if (ip) fd.set('remoteip', ip);
+      const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST',
+        body: fd,
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!r.ok) return { ok: false, status: 503, code: 'HUMAN_UNAVAILABLE', error: '人机验证服务繁忙，请稍后重试' };
+      const j = await r.json().catch(() => null);
+      if (!j || j.success !== true) return { ok: false, status: 403, code: 'HUMAN_FAILED', error: '人机验证未通过，请重新验证后再发送' };
+      const reqHost = new URL(request.url).hostname.toLowerCase();
+      if (j.hostname && String(j.hostname).toLowerCase() !== reqHost) {
+        return { ok: false, status: 403, code: 'HUMAN_FAILED', error: '人机验证域名不匹配，请刷新页面重试' };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, status: 503, code: 'HUMAN_UNAVAILABLE', error: '人机验证服务繁忙，请稍后重试' };
+    }
+  }
+
+  async function takeDailyCounter(db, key, limit, cooldownMs, limitMsg, coolMsg) {
+    const t = now();
+    const cutoff = cooldownMs > 0 ? t - cooldownMs : t + 1;
     try {
       const got = await db.prepare(
         'INSERT INTO rate_counter (k, n, last, exp) VALUES (?, 1, ?, ?) ' +
         'ON CONFLICT(k) DO UPDATE SET n = n + 1, last = excluded.last ' +
         'WHERE rate_counter.n < ? AND rate_counter.last <= ? RETURNING n'
-      ).bind(k, t, t + 2 * 86400000, DAILY_MSG_LIMIT, cutoff).first();
+      ).bind(key, t, t + 2 * 86400000, limit, cutoff).first();
       if (got) return { ok: true };
-      const cur = await db.prepare('SELECT n, last FROM rate_counter WHERE k = ?').bind(k).first();
-      if (cur && Number(cur.n) >= DAILY_MSG_LIMIT) return { ok: false, status: 429, error: '今日发送消息过多，请明天再试' };
-      return { ok: false, status: 429, error: '发送太快了，请稍等一下' };
+      const cur = await db.prepare('SELECT n, last FROM rate_counter WHERE k = ?').bind(key).first();
+      if (cur && Number(cur.n) >= limit) return { ok: false, status: 429, error: limitMsg };
+      return { ok: false, status: 429, error: coolMsg };
     } catch {
-      return { ok: true };
+      return { ok: false, status: 503, error: '服务繁忙，请稍后重试' };
     }
+  }
+
+  async function takeMsgQuota(db, rawIp) {
+    const ip = lcIpKey(rawIp);
+    if (!ip) return { ok: false, status: 503, error: '无法识别客户端，请稍后重试' };
+    const day = new Date(now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    return takeDailyCounter(db, 'chat:' + ip + ':' + day, DAILY_MSG_LIMIT, MSG_COOLDOWN_MS, '今日发送消息过多，请明天再试', '发送太快了，请稍等一下');
+  }
+
+  async function takeSessionQuota(db, rawIp) {
+    const ip = lcIpKey(rawIp);
+    if (!ip) return { ok: false, status: 503, error: '无法识别客户端，请稍后重试' };
+    const day = new Date(now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    return takeDailyCounter(db, 'chat_sess:' + ip + ':' + day, DAILY_SESSION_LIMIT, 0, '今日新建对话过多，请明天再试', '操作太频繁，请稍后重试');
+  }
+
+  async function takeUploadQuota(db, rawIp) {
+    const ip = lcIpKey(rawIp);
+    if (!ip) return { ok: false, status: 503, error: '无法识别客户端，请稍后重试' };
+    const day = new Date(now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    return takeDailyCounter(db, 'chat_up:' + ip + ':' + day, DAILY_UPLOAD_LIMIT, 0, '今日发送图片/视频次数已达上限，请明天再试', '上传太快了，请稍后重试');
   }
 
   async function handlePetAsset(file, env) {
@@ -1801,26 +1941,33 @@ function createLiveChat(site, opts = {}) {
     if (!db || typeof db.prepare !== 'function') return lcJson({ ok: false, error: '对话服务暂不可用' }, 503);
     const sp = new URL(request.url).searchParams;
     const sid = sp.get('sessionId') || '';
-    const token = request.headers.get('X-Chat-Token') || sp.get('token') || '';
+    const token = lcTokenFor(request, sid);
     const adminOnline = await isAdminOnline(db);
-    let unreadUser = 0, sessionStatus = '', exists = false;
+    const humanRequired = lcTurnstileRequired(env);
+    let unreadUser = 0, sessionStatus = '', exists = false, humanVerified = !humanRequired;
     if (sid && token) {
       const auth = await authSession(db, sid, token);
       if (auth.ok && auth.exists && auth.row) {
         exists = true;
         unreadUser = Number(auth.row.unread_user) || 0;
         sessionStatus = auth.row.status || 'open';
+        if (humanRequired) {
+          humanVerified = await hasHumanPass(db, sid, request.headers.get('cf-connecting-ip') || '');
+        }
       }
     }
-    return lcJson({ ok: true, adminOnline, unreadUser, sessionStatus, exists });
+    return lcJson({ ok: true, adminOnline, unreadUser, sessionStatus, exists, humanRequired, humanVerified });
   }
 
   async function handleMessages(request, env) {
     const db = env && env.PARSE_DB;
     if (!db || typeof db.prepare !== 'function') return lcJson({ ok: false, error: '对话服务暂不可用' }, 503);
+    const clientIp = request.headers.get('cf-connecting-ip') || '';
+    const fp = request.headers.get('X-Device-Fp') || '';
+    if (await isBlocked(db, clientIp, '', fp)) return lcJson({ ok: false, error: '访问受限' }, 403);
     const sp = new URL(request.url).searchParams;
     const sid = sp.get('sessionId') || '';
-    const token = request.headers.get('X-Chat-Token') || '';
+    const token = lcTokenFor(request, sid);
     const afterId = Math.max(0, parseInt(sp.get('afterId') || '0', 10) || 0);
     const adminOnline = await isAdminOnline(db);
     const auth = await authSession(db, sid, token);
@@ -1842,25 +1989,41 @@ function createLiveChat(site, opts = {}) {
     if (Number(auth.row.unread_user) > 0) {
       try { await db.prepare('UPDATE chat_sessions SET unread_user = 0 WHERE id = ?').bind(sid).run(); } catch {}
     }
-    return lcJson({ ok: true, exists: true, status: auth.row.status || 'open', adminOnline, messages: list });
+    return lcJson(
+      { ok: true, exists: true, status: auth.row.status || 'open', adminOnline, messages: list },
+      200,
+      { 'Set-Cookie': lcMakeAuthCookie(sid, token) }
+    );
   }
 
   async function handleSend(request, env) {
     if (request.method !== 'POST') return lcJson({ ok: false, error: '方法不支持' }, 405);
-    if (!lcSameOrigin(request)) return lcJson({ ok: false, error: '禁止跨站请求' }, 403);
+    if (!lcSameOrigin(request, true)) return lcJson({ ok: false, error: '禁止跨站请求' }, 403);
     const db = env && env.PARSE_DB;
     if (!db || typeof db.prepare !== 'function') return lcJson({ ok: false, error: '对话服务暂不可用' }, 503);
 
     const ct = (request.headers.get('content-type') || '').toLowerCase();
+    const isMultipart = ct.includes('multipart/form-data');
+    const isJsonReq = ct.includes('application/json');
+    if (!isMultipart && !isJsonReq) return lcJson({ ok: false, error: '请求格式错误' }, 415);
+
+    const declaredLen = Number(request.headers.get('content-length') || 0);
+    if (Number.isFinite(declaredLen) && declaredLen > (isMultipart ? FORM_BODY_MAX : JSON_BODY_MAX)) {
+      return lcJson({ ok: false, error: '请求内容过大' }, 413);
+    }
+
+    const ownOrigin = new URL(request.url).origin;
     let sid = '', token = request.headers.get('X-Chat-Token') || '', body = '', page = '', deviceId = '', file = null;
-    if (ct.includes('multipart/form-data')) {
+    let tsToken = request.headers.get('X-Turnstile-Token') || '';
+    if (isMultipart) {
       let form;
       try { form = await request.formData(); } catch { return lcJson({ ok: false, error: '请求格式错误' }, 400); }
       sid = lcStr(form.get('sessionId'), 80).trim();
       if (!token) token = lcStr(form.get('token'), 120).trim();
       body = lcStr(form.get('body'), BODY_MAX + 1).trim();
-      page = lcSafePage(form.get('page'));
+      page = lcSafePage(form.get('page'), ownOrigin);
       deviceId = lcStr(form.get('deviceId'), 64).trim();
+      if (!tsToken) tsToken = lcStr(form.get('cf-turnstile-response') || form.get('turnstile'), 2048).trim();
       const f = form.get('image');
       if (f && typeof f !== 'string' && f.size > 0) file = f;
     } else {
@@ -1870,26 +2033,32 @@ function createLiveChat(site, opts = {}) {
       sid = lcStr(jsonBody.sessionId, 80).trim();
       if (!token) token = lcStr(jsonBody.token, 120).trim();
       body = lcStr(jsonBody.body, BODY_MAX + 1).trim();
-      page = lcSafePage(jsonBody.page);
+      page = lcSafePage(jsonBody.page, ownOrigin);
       deviceId = lcStr(jsonBody.deviceId, 64).trim();
+      if (!tsToken) tsToken = lcStr(jsonBody.turnstile || jsonBody['cf-turnstile-response'], 2048).trim();
     }
+    if (!token && sid) token = lcTokenFor(request, sid);
 
     if (!body && !file) return lcJson({ ok: false, error: '请先输入消息或选择图片/视频' }, 400);
     if (body.length > BODY_MAX) return lcJson({ ok: false, error: '消息太长，请精简到 2000 字以内' }, 400);
+
+    let attType = '';
     if (file) {
-      if (!SAFE_ATTACH_TYPE.test(file.type || '')) return lcJson({ ok: false, error: '目前只支持发送常见格式的图片和视频' }, 400);
+      attType = lcNormType(file.type);
+      if (!lcSafeType(attType)) return lcJson({ ok: false, error: '目前只支持发送常见格式的图片和视频' }, 400);
       if (file.size > FILE_MAX) return lcJson({ ok: false, error: '单个文件不能超过 20MB' }, 400);
       if (!env.FEEDBACK_BUCKET) return lcJson({ ok: false, error: '附件功能暂未启用' }, 500);
+      let headBytes;
+      try { headBytes = new Uint8Array(await file.slice(0, 16).arrayBuffer()); } catch { headBytes = null; }
+      if (!lcMatchMagic(attType, headBytes)) {
+        return lcJson({ ok: false, error: '文件内容与所选图片/视频格式不符，已拒绝上传' }, 400);
+      }
     }
 
     const clientIp = request.headers.get('cf-connecting-ip') || '';
     const fp = request.headers.get('X-Device-Fp') || '';
     if (await isBlocked(db, clientIp, deviceId, fp)) return lcJson({ ok: false, error: '访问受限' }, 403);
-    const quota = await takeMsgQuota(db, clientIp);
-    if (!quota.ok) return lcJson({ ok: false, error: quota.error }, quota.status || 429);
 
-    const t = now();
-    let newToken = '';
     let activeSid = '';
     if (sid && token) {
       const auth = await authSession(db, sid, token);
@@ -1897,6 +2066,31 @@ function createLiveChat(site, opts = {}) {
       if (auth.exists) activeSid = sid;
     }
 
+    // 发信息前人机验证：新会话必验；已有会话若 15 分钟内同 IP 已通过则免重复点，否则必须重新验证
+    let verifiedNow = false;
+    if (lcTurnstileRequired(env)) {
+      const hasPass = activeSid ? await hasHumanPass(db, activeSid, clientIp) : false;
+      if (!hasPass) {
+        const vr = await verifyTurnstile(tsToken, env, request);
+        if (!vr.ok) return lcJson({ ok: false, code: vr.code, error: vr.error }, vr.status);
+        verifiedNow = true;
+      }
+    }
+
+    const quota = await takeMsgQuota(db, clientIp);
+    if (!quota.ok) return lcJson({ ok: false, error: quota.error }, quota.status || 429);
+
+    if (!activeSid) {
+      const sq = await takeSessionQuota(db, clientIp);
+      if (!sq.ok) return lcJson({ ok: false, error: sq.error }, sq.status || 429);
+    }
+    if (file) {
+      const uq = await takeUploadQuota(db, clientIp);
+      if (!uq.ok) return lcJson({ ok: false, error: uq.error }, uq.status || 429);
+    }
+
+    const t = now();
+    let newToken = '';
     let created = false;
     if (!activeSid) {
       activeSid = 'ch_' + t.toString(36) + '_' + lcRandHex(8);
@@ -1910,16 +2104,17 @@ function createLiveChat(site, opts = {}) {
       await db.prepare(
         'INSERT INTO chat_sessions (id, token_hash, site, page, ip, country, region, city, device_id, ua, status, unread_admin, unread_user, last_msg, last_sender, last_msg_at, created_at, updated_at) ' +
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 0, 0, '', '', 0, ?, ?)"
-      ).bind(activeSid, tokenHash, site, page, lcStr(clientIp, 64), country, region, city, deviceId, ua, t, t).run();
+      ).bind(activeSid, tokenHash, SAFE_SITE, page, lcStr(clientIp, 64), country, region, city, deviceId, ua, t, t).run();
       created = true;
     }
 
-    let attKey = '', attType = '', attName = '', attSize = 0;
+    if (verifiedNow) await grantHumanPass(db, activeSid, clientIp);
+
+    let attKey = '', attName = '', attSize = 0;
     if (file) {
-      attType = (file.type || 'application/octet-stream').toLowerCase();
-      const ext = TYPE_TO_EXT[attType] || (attType.startsWith('video/') ? 'mp4' : 'png');
+      const ext = TYPE_TO_EXT[attType] || 'bin';
       attKey = 'chat/' + activeSid + '/' + t + '_' + lcRandHex(4) + '.' + ext;
-      attName = lcStr(file.name || ('file.' + ext), 120);
+      attName = lcCleanName(file.name, 'file.' + ext);
       attSize = Number(file.size) || 0;
       try {
         await env.FEEDBACK_BUCKET.put(attKey, file.stream(), { httpMetadata: { contentType: attType } });
@@ -1945,23 +2140,33 @@ function createLiveChat(site, opts = {}) {
     }
 
     const adminOnline = await isAdminOnline(db);
-    return lcJson({
-      ok: true,
-      sessionId: activeSid,
-      ...(newToken ? { token: newToken } : {}),
-      adminOnline,
-      message: { id: msgId, sender: 'user', body, attKey, attType, attName, attSize, createdAt: t },
-    });
+    const cookieToken = newToken || token;
+    return lcJson(
+      {
+        ok: true,
+        sessionId: activeSid,
+        ...(newToken ? { token: newToken } : {}),
+        adminOnline,
+        humanVerified: true,
+        message: { id: msgId, sender: 'user', body, attKey, attType, attName, attSize, createdAt: t },
+      },
+      200,
+      cookieToken ? { 'Set-Cookie': lcMakeAuthCookie(activeSid, cookieToken) } : undefined
+    );
   }
 
   async function handleFile(request, env) {
     if (request.method !== 'GET') return new Response('方法不支持', { status: 405 });
     const db = env && env.PARSE_DB;
     if (!db || !env.FEEDBACK_BUCKET) return new Response('未绑定存储', { status: 500 });
+    const clientIp = request.headers.get('cf-connecting-ip') || '';
+    if (await isBlocked(db, clientIp, '', request.headers.get('X-Device-Fp') || '')) {
+      return new Response('访问受限', { status: 403 });
+    }
     const sp = new URL(request.url).searchParams;
     const key = sp.get('key') || '';
     const sid = sp.get('sid') || '';
-    const token = request.headers.get('X-Chat-Token') || sp.get('token') || '';
+    const token = lcTokenFor(request, sid);
     const m = key.match(/^chat\/(ch_[a-z0-9_]{6,64})\/[A-Za-z0-9._-]{1,120}$/);
     if (!m || m[1] !== sid || key.includes('..')) return new Response('参数错误', { status: 400 });
     const auth = await authSession(db, sid, token);
@@ -1977,15 +2182,16 @@ function createLiveChat(site, opts = {}) {
     try { obj = await env.FEEDBACK_BUCKET.get(key, range ? { range } : undefined); }
     catch { range = null; obj = await env.FEEDBACK_BUCKET.get(key); }
     if (!obj) return new Response('文件不存在', { status: 404 });
-    const type = (obj.httpMetadata && obj.httpMetadata.contentType) || '';
+    const type = lcNormType(obj.httpMetadata && obj.httpMetadata.contentType);
     const h = new Headers({
       'Accept-Ranges': 'bytes',
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cross-Origin-Resource-Policy': 'same-origin',
       'Referrer-Policy': 'no-referrer',
       'Cache-Control': 'private, max-age=300',
     });
-    if (SAFE_ATTACH_TYPE.test(type)) {
+    if (lcSafeType(type)) {
       h.set('Content-Type', type);
     } else {
       h.set('Content-Type', 'application/octet-stream');

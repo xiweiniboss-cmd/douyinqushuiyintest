@@ -1,4 +1,4 @@
-/* 可露希尔桌宠 + 在线反馈共用前端组件（各解析站统一引用） */
+/* 可露希尔桌宠 + 在线反馈共用前端组件（含发送前人机验证与安全加固，各解析站统一引用） */
 (function () {
   'use strict';
   if (window.__cl_pet_chat_mounted) return;
@@ -52,7 +52,7 @@
     '#clChatWrap{display:none;position:fixed;inset:0;z-index:80;}',
     '#clChatWrap.show{display:block;}',
     '#clChatWrap .cl-backdrop{position:absolute;inset:0;background:rgba(31,27,22,.38);}',
-    '#clChatWrap .cl-sheet{position:absolute;left:0;right:0;bottom:0;max-width:600px;margin:0 auto;display:flex;flex-direction:column;height:min(620px,86vh);max-height:86vh;overflow:hidden;background:var(--jx-card,var(--card,#fbf7eb));color:var(--jx-text,var(--text,#1f1b16));border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(31,27,22,.16);animation:clChatUp .26s cubic-bezier(.16,1,.3,1) both;}',
+    '#clChatWrap .cl-sheet{position:absolute;left:0;right:0;bottom:0;max-width:600px;margin:0 auto;display:flex;flex-direction:column;height:min(640px,88vh);max-height:88vh;overflow:hidden;background:var(--jx-card,var(--card,#fbf7eb));color:var(--jx-text,var(--text,#1f1b16));border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(31,27,22,.16);animation:clChatUp .26s cubic-bezier(.16,1,.3,1) both;}',
     '@keyframes clChatUp{from{transform:translateY(100%);}to{transform:none;}}',
     '.cl-chat-head{display:flex;align-items:center;gap:10px;padding:14px 16px 12px;border-bottom:1px solid var(--jx-line,var(--line,rgba(31,27,22,.12)));background:var(--jx-card,var(--card,#fbf7eb));flex:none;}',
     '.cl-chat-head-info{min-width:0;flex:1;}',
@@ -74,7 +74,10 @@
     '.cl-bub .cl-c-img:first-child,.cl-bub .cl-c-vid:first-child{margin-top:0;}',
     '.cl-c-meta{margin-top:3px;font-size:11px;color:var(--jx-muted,var(--muted,#8a7f70));padding:0 4px;}',
     '.cl-chat-quick,.cl-chat-pick{display:flex;align-items:center;gap:8px;padding:8px 14px 0;background:var(--jx-card,var(--card,#fbf7eb));flex:none;}',
-    '.cl-chat-quick[hidden],.cl-chat-pick[hidden]{display:none !important;}',
+    '.cl-chat-quick[hidden],.cl-chat-pick[hidden],.cl-chat-ts[hidden]{display:none !important;}',
+    '.cl-chat-ts{padding:8px 14px 2px;background:var(--jx-card,var(--card,#fbf7eb));border-top:1px solid var(--jx-line,var(--line,rgba(31,27,22,.12)));flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;}',
+    '.cl-chat-ts-tip{font-size:12px;color:var(--jx-muted,var(--muted,#8a7f70));align-self:flex-start;}',
+    '.cl-chat-ts-box{min-height:66px;width:100%;display:flex;justify-content:center;align-items:center;}',
     '.cl-quick-btn{height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--jx-line-strong,var(--line-strong,rgba(31,27,22,.22)));background:var(--jx-bg,var(--bg,#f4eedc));color:var(--jx-text-2,var(--text-2,#5c5347));font-size:12px;cursor:pointer;}',
     '.cl-quick-btn:hover{background:var(--jx-raised,var(--raised,#f1e9d5));}',
     '.cl-chat-pick img{width:40px;height:40px;border-radius:8px;object-fit:cover;border:1px solid var(--jx-line,var(--line,rgba(31,27,22,.12)));}',
@@ -132,9 +135,13 @@
           '<div class="cl-chat-msgs" id="clChatMsgs" aria-live="polite"></div>' +
           '<div class="cl-chat-quick" id="clChatQuick" hidden><button type="button" class="cl-quick-btn" id="clAttachLinkBtn">+ 附带当前解析链接</button></div>' +
           '<div class="cl-chat-pick" id="clChatPick" hidden><img id="clPickImg" alt="待发附件"><span id="clPickName"></span><button type="button" id="clPickClear">移除</button></div>' +
+          '<div class="cl-chat-ts" id="clChatTsWrap" hidden>' +
+            '<div class="cl-chat-ts-tip" id="clChatTsTip">发送前请完成人机验证</div>' +
+            '<div class="cl-chat-ts-box" id="clChatTsBox"></div>' +
+          '</div>' +
           '<form class="cl-compose" id="clChatForm" novalidate>' +
             '<button type="button" class="cl-img-btn" id="clImgBtn" aria-label="发送图片或视频" title="发送图片或视频（支持直接粘贴截图）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>' +
-            '<input type="file" id="clImgInput" accept="image/*,video/*" hidden>' +
+            '<input type="file" id="clImgInput" accept="image/png,image/jpeg,image/gif,image/webp,image/heic,image/heif,image/avif,image/bmp,video/mp4,video/quicktime,video/webm,video/ogg,video/x-matroska,video/x-m4v,video/3gpp" hidden>' +
             '<textarea id="clChatInput" rows="1" maxlength="2000" placeholder="请输入反馈的问题......"></textarea>' +
             '<button type="submit" id="clChatSendBtn">发送</button>' +
           '</form>' +
@@ -163,6 +170,9 @@
     var chatPickImg = $c('clPickImg');
     var chatPickName = $c('clPickName');
     var chatQuick = $c('clChatQuick');
+    var chatTsWrap = $c('clChatTsWrap');
+    var chatTsTip = $c('clChatTsTip');
+    var chatTsBox = $c('clChatTsBox');
     var imgZoom = $c('clImgZoom');
     var imgZoomPic = $c('clImgZoomPic');
     var toastEl = $c('clToast');
@@ -171,7 +181,7 @@
       toastEl.textContent = msg;
       toastEl.style.display = 'block';
       clearTimeout(toastEl._t);
-      toastEl._t = setTimeout(function () { toastEl.style.display = 'none'; }, 2600);
+      toastEl._t = setTimeout(function () { toastEl.style.display = 'none'; }, 3000);
     }
 
     function getDeviceId() {
@@ -194,6 +204,8 @@
     var lineIdx = 0;
     var chatOpen = false;
     var adminOnline = false;
+    var humanRequired = true;
+    var humanVerified = false;
     var lastMsgId = 0;
     var renderedIds = {};
     var pollTimer = null;
@@ -203,6 +215,120 @@
     var pickFile = null;
     var pickUrl = '';
     var imgOk = true;
+
+    /* ---------- Cloudflare Turnstile 人机验证（发消息前） ---------- */
+    var tsKeyP = null;
+    var tsScriptP = null;
+    var tsWid = null;
+    var tsToken = '';
+    var tsWaiters = [];
+
+    function flushTsWaiters(ok, val) {
+      var list = tsWaiters;
+      tsWaiters = [];
+      list.forEach(function (pair) { ok ? pair[0](val) : pair[1](val); });
+    }
+
+    function fetchTurnstileKey() {
+      if (!tsKeyP) {
+        tsKeyP = fetch('/api/turnstile-key', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { return (j && j.ok && j.siteKey) ? String(j.siteKey).trim() : ''; })
+          .catch(function () { tsKeyP = null; return ''; });
+      }
+      return tsKeyP;
+    }
+
+    function loadTurnstileScript() {
+      if (window.turnstile && typeof window.turnstile.render === 'function') return Promise.resolve();
+      if (!tsScriptP) {
+        tsScriptP = new Promise(function (resolve, reject) {
+          var existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
+          if (existing) {
+            var waited = 0;
+            var iv = setInterval(function () {
+              if (window.turnstile && typeof window.turnstile.render === 'function') { clearInterval(iv); resolve(); return; }
+              waited += 150;
+              if (waited >= 15000) { clearInterval(iv); tsScriptP = null; reject(new Error('人机验证组件加载超时，请刷新重试')); }
+            }, 150);
+            return;
+          }
+          var s = document.createElement('script');
+          s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+          s.async = true;
+          s.onload = function () { resolve(); };
+          s.onerror = function () { tsScriptP = null; reject(new Error('人机验证组件加载失败，请检查网络后重试')); };
+          document.head.appendChild(s);
+        });
+      }
+      return tsScriptP;
+    }
+
+    function hideTurnstileBox() {
+      chatTsWrap.hidden = true;
+    }
+
+    function ensureTurnstileWidget() {
+      return fetchTurnstileKey().then(function (key) {
+        if (!key) return '';
+        chatTsWrap.hidden = false;
+        return loadTurnstileScript().then(function () {
+          if (tsWid === null) {
+            tsToken = '';
+            chatTsTip.textContent = '发送前请完成人机验证';
+            tsWid = window.turnstile.render(chatTsBox, {
+              sitekey: key,
+              theme: 'light',
+              language: 'zh-cn',
+              callback: function (t) {
+                tsToken = t || '';
+                chatTsTip.textContent = '人机验证已通过，可以发送消息';
+                flushTsWaiters(true, tsToken);
+              },
+              'error-callback': function () {
+                tsToken = '';
+                chatTsTip.textContent = '人机验证出错，请点下方重试';
+                flushTsWaiters(false, new Error('人机验证未通过，请重新勾选后再发'));
+                return true;
+              },
+              'expired-callback': function () {
+                tsToken = '';
+                chatTsTip.textContent = '验证已过期，请重新完成人机验证';
+                try { window.turnstile.reset(tsWid); } catch (e) {}
+              },
+            });
+          }
+          return key;
+        });
+      });
+    }
+
+    function resetTurnstileWidget() {
+      tsToken = '';
+      if (tsWid !== null && window.turnstile) {
+        try { window.turnstile.reset(tsWid); } catch (e) {}
+      }
+    }
+
+    function getTurnstileToken() {
+      return ensureTurnstileWidget().then(function (key) {
+        if (!key) return '';
+        var cur = tsToken;
+        if (!cur && tsWid !== null && window.turnstile) {
+          try { cur = window.turnstile.getResponse(tsWid) || ''; } catch (e) {}
+        }
+        if (cur) return cur;
+        return new Promise(function (resolve, reject) {
+          var timer = setTimeout(function () {
+            reject(new Error('请先完成输入框上方的人机验证后再发送'));
+          }, 90000);
+          tsWaiters.push([
+            function (v) { clearTimeout(timer); resolve(v); },
+            function (err) { clearTimeout(timer); reject(err); },
+          ]);
+        });
+      });
+    }
 
     function saveSess(s) {
       sess = s;
@@ -272,9 +398,10 @@
       chatMsgs.appendChild(row);
     }
 
+    // 不再在图片/视频 URL 中拼接明文 token，由服务端下发的 HttpOnly 同源 Cookie 鉴权
     function fileUrl(attKey) {
       if (!sess || !attKey) return '';
-      return '/api/chat/file?key=' + encodeURIComponent(attKey) + '&sid=' + encodeURIComponent(sess.sessionId) + '&token=' + encodeURIComponent(sess.token);
+      return '/api/chat/file?key=' + encodeURIComponent(attKey) + '&sid=' + encodeURIComponent(sess.sessionId);
     }
 
     function appendMsg(m) {
@@ -339,8 +466,9 @@
 
     function setPick(file) {
       if (!file) return;
-      var isImg = /^image\/(png|jpe?g|pjpeg|gif|webp|heic|heif|avif|bmp)$/i.test(file.type || '');
-      var isVid = /^video\/[a-z0-9.+-]+$/i.test(file.type || '');
+      var t = String(file.type || '').toLowerCase().split(';')[0].trim();
+      var isImg = /^image\/(png|jpe?g|pjpeg|gif|webp|heic|heif|avif|bmp)$/.test(t);
+      var isVid = /^video\/(mp4|quicktime|webm|ogg|x-matroska|x-m4v|3gpp2?)$/.test(t);
       if (!isImg && !isVid) { showToast('只支持发送常见格式的图片和视频'); return; }
       if (file.size > 20 * 1024 * 1024) { showToast('单个文件不能超过 20MB'); return; }
       clearPick();
@@ -356,12 +484,18 @@
       try {
         var u = '/api/chat/status' + (sess ? '?sessionId=' + encodeURIComponent(sess.sessionId) : '');
         var hdr = sess ? { 'X-Chat-Token': sess.token } : {};
-        var r = await fetch(u, { headers: hdr, cache: 'no-store' });
+        var r = await fetch(u, { headers: hdr, cache: 'no-store', credentials: 'same-origin' });
         var j = await r.json().catch(function () { return null; });
         if (!j || !j.ok) return;
         paintOnline(j.adminOnline);
+        if (typeof j.humanRequired === 'boolean') humanRequired = j.humanRequired;
+        if (typeof j.humanVerified === 'boolean') humanVerified = j.humanVerified;
+        if (chatOpen) {
+          if (humanRequired && !humanVerified) ensureTurnstileWidget().catch(function () {});
+          else hideTurnstileBox();
+        }
         if (sess && j.exists === false) {
-          saveSess(null); lastMsgId = 0; renderedIds = {}; setUnreadBadge(0); return;
+          saveSess(null); lastMsgId = 0; renderedIds = {}; humanVerified = !humanRequired; setUnreadBadge(0); return;
         }
         var unread = Number(j.unreadUser) || 0;
         setUnreadBadge(unread);
@@ -379,14 +513,15 @@
         var r = await fetch('/api/chat/messages?sessionId=' + encodeURIComponent(sess.sessionId) + '&afterId=' + lastMsgId, {
           headers: { 'X-Chat-Token': sess.token },
           cache: 'no-store',
+          credentials: 'same-origin',
         });
         var j = await r.json().catch(function () { return null; });
         if (!j || !j.ok) {
-          if (r.status === 403) { saveSess(null); lastMsgId = 0; renderedIds = {}; }
+          if (r.status === 403) { saveSess(null); lastMsgId = 0; renderedIds = {}; humanVerified = false; }
           return;
         }
         paintOnline(j.adminOnline);
-        if (j.exists === false) { saveSess(null); lastMsgId = 0; renderedIds = {}; return; }
+        if (j.exists === false) { saveSess(null); lastMsgId = 0; renderedIds = {}; humanVerified = false; return; }
         var gotAdmin = false, added = false;
         (j.messages || []).forEach(function (m) {
           if (appendMsg(m)) { added = true; if (m.sender === 'admin') gotAdmin = true; }
@@ -417,7 +552,11 @@
       if (prefill && !chatInput.value.trim()) chatInput.value = prefill;
       chatWrap.classList.add('show');
       document.body.style.overflow = 'hidden';
-      if (sess) pollMessages(true); else refreshStatus(false);
+      refreshStatus(false);
+      if (sess) pollMessages(true);
+      if (humanRequired && !humanVerified) {
+        ensureTurnstileWidget().catch(function () {});
+      }
       startChatPoll();
       setTimeout(function () { chatInput.focus(); }, 60);
     }
@@ -435,22 +574,36 @@
       if (!text && !pickFile) { chatInput.focus(); return; }
       sending = true;
       chatSendBtn.disabled = true;
-      chatSendBtn.textContent = '发送中…';
+      var usedTs = false;
       try {
+        var turnstileToken = '';
+        if (humanRequired && !humanVerified) {
+          chatSendBtn.textContent = '验证中…';
+          try {
+            turnstileToken = await getTurnstileToken();
+            usedTs = !!turnstileToken;
+          } catch (ve) {
+            showToast((ve && ve.message) || '请先完成人机验证后再发送');
+            return;
+          }
+        }
+        chatSendBtn.textContent = '发送中…';
         var headers = {};
         if (sess) headers['X-Chat-Token'] = sess.token;
+        if (turnstileToken) headers['X-Turnstile-Token'] = turnstileToken;
         if (typeof window.jxParseHeaders === 'function') {
           var extra = window.jxParseHeaders();
           if (extra && extra['X-Device-Fp']) headers['X-Device-Fp'] = extra['X-Device-Fp'];
         }
         var dev = getDeviceId();
-        var init = { method: 'POST', headers: headers };
+        var init = { method: 'POST', headers: headers, credentials: 'same-origin' };
         if (pickFile) {
           var fd = new FormData();
           if (sess) { fd.append('sessionId', sess.sessionId); fd.append('token', sess.token); }
           fd.append('body', text);
           fd.append('page', location.href);
           if (dev) fd.append('deviceId', dev);
+          if (turnstileToken) fd.append('cf-turnstile-response', turnstileToken);
           fd.append('image', pickFile, pickFile.name || 'file');
           init.body = fd;
         } else {
@@ -461,20 +614,28 @@
             body: text,
             page: location.href,
             deviceId: dev,
+            turnstile: turnstileToken,
           });
         }
         var r = await fetch('/api/chat/send', init);
         var j = await r.json().catch(function () { return null; });
+        if (usedTs) resetTurnstileWidget();
         if (!j || !j.ok) {
+          if (j && (j.code === 'HUMAN_REQUIRED' || j.code === 'HUMAN_FAILED')) {
+            humanVerified = false;
+            ensureTurnstileWidget().then(function () { resetTurnstileWidget(); }).catch(function () {});
+          }
           showToast('发送失败：' + ((j && j.error) || ('HTTP ' + r.status)));
           return;
         }
         if (j.sessionId && j.token) saveSess({ sessionId: j.sessionId, token: j.token });
+        if (j.humanVerified) { humanVerified = true; hideTurnstileBox(); }
         paintOnline(j.adminOnline);
         chatInput.value = '';
         clearPick();
         if (j.message) { appendMsg(j.message); scrollBottom(true); }
       } catch (e) {
+        if (usedTs) resetTurnstileWidget();
         showToast('网络错误，请稍后重试');
       } finally {
         sending = false;
@@ -589,14 +750,20 @@
       refreshStatus(false);
     });
 
+    window.__clOpenChat = openChat;
+    window.ClPetChat = {
+      open: function (opts) { openChat(opts && typeof opts === 'object' ? opts.prefill : opts); },
+    };
+
     var rcBtn = document.getElementById('rightsComplaint');
     function openCopyrightChat() {
       openChat('【版权投诉】\n原作品链接：\n与作品的权利关系：\n联系方式：');
     }
-    if (rcBtn) rcBtn.addEventListener('click', openCopyrightChat);
+    if (rcBtn && !rcBtn.__clBound) {
+      rcBtn.__clBound = true;
+      rcBtn.addEventListener('click', openCopyrightChat);
+    }
     if (new URLSearchParams(location.search).get('feedback') === 'copyright') openCopyrightChat();
-
-    window.__clOpenChat = openChat;
 
     function startStatusPoll() {
       clearTimeout(statusTimer);
