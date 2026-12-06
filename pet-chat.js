@@ -1,0 +1,621 @@
+/* 可露希尔桌宠 + 在线反馈共用前端组件（各解析站统一引用） */
+(function () {
+  'use strict';
+  if (window.__cl_pet_chat_mounted) return;
+  window.__cl_pet_chat_mounted = true;
+
+  var scriptEl = document.currentScript;
+  var SITE = (scriptEl && scriptEl.getAttribute('data-site')) || 'site';
+  var INPUT_ID = (scriptEl && scriptEl.getAttribute('data-input')) || 'urlInput';
+  var SESS_KEY = 'cl_chat_sess_' + SITE + '_v1';
+  var POS_KEY = 'cl_pet_pos_' + SITE + '_v1';
+  var LINES = [
+    '博士，遇到什么问题了吗？',
+    '解析卡壳还是保存不了？跟我说说，我帮你接通站长！',
+    'Hello~ 博士，需要在线联系站长排查问题吗？',
+    '设备出故障了？点下面直接连线，工程部随时待命！',
+  ];
+
+  var CSS = [
+    '#clPetWrap,#clChatWrap,#clImgZoom,#clToast{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}',
+    '#clPetWrap *,#clChatWrap *,#clImgZoom *{box-sizing:border-box;}',
+    '#clPetWrap{position:fixed;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:42;display:flex;flex-direction:column;align-items:flex-end;pointer-events:none;}',
+    '#clPetWrap.is-left{align-items:flex-start;}',
+    '.cl-prompt{pointer-events:auto;position:relative;width:min(264px,calc(100vw - 28px));margin-bottom:8px;padding:12px 14px;border-radius:16px;border:1px solid var(--jx-line-strong,var(--line-strong,rgba(31,27,22,.22)));background:var(--jx-card,var(--card,#fbf7eb));color:var(--jx-text,var(--text,#1f1b16));box-shadow:0 12px 32px rgba(31,27,22,.16);animation:clPop .22s cubic-bezier(.16,1,.3,1) both;transform-origin:bottom right;}',
+    '#clPetWrap.is-left .cl-prompt{transform-origin:bottom left;}',
+    '.cl-prompt[hidden]{display:none !important;}',
+    '@keyframes clPop{from{opacity:0;transform:translateY(8px) scale(.94);}to{opacity:1;transform:none;}}',
+    '.cl-prompt::after{content:"";position:absolute;right:36px;bottom:-6px;width:12px;height:12px;background:var(--jx-card,var(--card,#fbf7eb));border-right:1px solid var(--jx-line-strong,var(--line-strong,rgba(31,27,22,.22)));border-bottom:1px solid var(--jx-line-strong,var(--line-strong,rgba(31,27,22,.22)));transform:rotate(45deg);}',
+    '#clPetWrap.is-left .cl-prompt::after{right:auto;left:36px;}',
+    '.cl-prompt-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}',
+    '.cl-prompt-name{font-size:12px;font-weight:700;color:var(--jx-accent,var(--brand,#d3123a));letter-spacing:.02em;}',
+    '.cl-prompt-x{width:24px;height:24px;border:none;border-radius:50%;background:transparent;color:var(--jx-muted,var(--muted,#8a7f70));display:grid;place-items:center;cursor:pointer;padding:0;font-size:16px;line-height:1;}',
+    '.cl-prompt-x:hover{background:var(--jx-raised,var(--raised,#f1e9d5));color:var(--jx-text,var(--text,#1f1b16));}',
+    '.cl-prompt-text{margin:0 0 10px;font-size:14px;line-height:21px;color:var(--jx-text,var(--text,#1f1b16));}',
+    '.cl-prompt-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;}',
+    '.cl-online-tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--jx-muted,var(--muted,#8a7f70));}',
+    '.cl-online-tag i{width:7px;height:7px;border-radius:50%;background:#c28a2c;flex:none;display:inline-block;}',
+    '.cl-online-tag.on{color:#1f6f4a;}',
+    '.cl-online-tag.on i{background:#22a06b;box-shadow:0 0 0 3px rgba(34,160,107,.2);}',
+    '.cl-prompt-cta{height:32px;padding:0 13px;border:none;border-radius:999px;background:var(--jx-accent,var(--brand,#d3123a));color:#fff;font:600 13px/1 inherit;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(211,18,58,.26);transition:transform .12s,opacity .15s;}',
+    '.cl-prompt-cta:hover{opacity:.92;}',
+    '.cl-prompt-cta:active{transform:scale(.96);}',
+    '#clPetBtn{pointer-events:auto;position:relative;padding:0;border:none;background:transparent;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;display:grid;place-items:center;transition:transform .16s;}',
+    '#clPetBtn:active{cursor:grabbing;transform:scale(.96);}',
+    '#clPetImg{display:block;width:108px;height:auto;max-height:108px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 6px 14px rgba(31,27,22,.22));}',
+    '#clPetImg[hidden]{display:none !important;}',
+    '#clPetFallback{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--jx-line-strong,var(--line-strong,rgba(31,27,22,.22)));background:var(--jx-card,var(--card,#fbf7eb));color:var(--jx-text,var(--text,#1f1b16));box-shadow:0 8px 24px rgba(31,27,22,.12);font:600 14px/1 inherit;}',
+    '#clPetFallback[hidden]{display:none !important;}',
+    '#clPetBadge{position:absolute;top:2px;right:4px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#e11d48;color:#fff;font:700 11px/18px ui-monospace,monospace;text-align:center;box-shadow:0 2px 8px rgba(225,29,72,.45);border:2px solid var(--jx-card,var(--card,#fbf7eb));pointer-events:none;}',
+    '#clPetBadge[hidden]{display:none !important;}',
+    '@media (max-width:560px){#clPetImg{width:86px;max-height:86px;}}',
+    '#clChatWrap{display:none;position:fixed;inset:0;z-index:80;}',
+    '#clChatWrap.show{display:block;}',
+    '#clChatWrap .cl-backdrop{position:absolute;inset:0;background:rgba(31,27,22,.38);}',
+    '#clChatWrap .cl-sheet{position:absolute;left:0;right:0;bottom:0;max-width:600px;margin:0 auto;display:flex;flex-direction:column;height:min(620px,86vh);max-height:86vh;overflow:hidden;background:var(--jx-card,var(--card,#fbf7eb));color:var(--jx-text,var(--text,#1f1b16));border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(31,27,22,.16);animation:clChatUp .26s cubic-bezier(.16,1,.3,1) both;}',
+    '@keyframes clChatUp{from{transform:translateY(100%);}to{transform:none;}}',
+    '.cl-chat-head{display:flex;align-items:center;gap:10px;padding:14px 16px 12px;border-bottom:1px solid var(--jx-line,var(--line,rgba(31,27,22,.12)));background:var(--jx-card,var(--card,#fbf7eb));flex:none;}',
+    '.cl-chat-head-info{min-width:0;flex:1;}',
+    '.cl-chat-head-info h3{margin:0;font-size:16px;font-weight:600;line-height:22px;color:var(--jx-text,var(--text,#1f1b16));}',
+    '.cl-chat-head-sub{margin-top:2px;}',
+    '.cl-chat-x{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;border:1px solid var(--jx-line,var(--line,rgba(31,27,22,.12)));background:transparent;color:var(--jx-text-2,var(--text-2,#5c5347));padding:0;cursor:pointer;}',
+    '.cl-chat-x:hover{background:var(--jx-raised,var(--raised,#f1e9d5));color:var(--jx-text,var(--text,#1f1b16));}',
+    '.cl-chat-msgs{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 12px;display:flex;flex-direction:column;gap:10px;background:var(--jx-bg,var(--bg,#f4eedc));}',
+    '.cl-msg{display:flex;flex-direction:column;max-width:82%;}',
+    '.cl-msg.is-user{align-self:flex-end;align-items:flex-end;}',
+    '.cl-msg.is-admin,.cl-msg.is-sys{align-self:flex-start;align-items:flex-start;}',
+    '.cl-bub{padding:9px 13px;border-radius:14px;font-size:14px;line-height:21px;white-space:pre-wrap;word-break:break-word;}',
+    '.cl-msg.is-user .cl-bub{background:var(--jx-text,var(--text,#1f1b16));color:#f4eedc;border-bottom-right-radius:4px;}',
+    '.cl-msg.is-admin .cl-bub,.cl-msg.is-sys .cl-bub{background:var(--jx-card,var(--card,#fbf7eb));color:var(--jx-text,var(--text,#1f1b16));border:1px solid var(--jx-line,var(--line,rgba(31,27,22,.12)));border-bottom-left-radius:4px;}',
+    '.cl-msg.is-sys .cl-bub{border-style:dashed;color:var(--jx-text-2,var(--text-2,#5c5347));font-size:13px;}',
+    '.cl-c-img,.cl-c-vid{display:block;max-width:210px;max-height:220px;border-radius:9px;margin-top:6px;object-fit:cover;border:1px solid var(--jx-line,var(--line,rgba(31,27,22,.12)));}',
+    '.cl-c-img{cursor:zoom-in;}',
+    '.cl-c-vid{background:#000;}',
+    '.cl-bub .cl-c-img:first-child,.cl-bub .cl-c-vid:first-child{margin-top:0;}',
+    '.cl-c-meta{margin-top:3px;font-size:11px;color:var(--jx-muted,var(--muted,#8a7f70));padding:0 4px;}',
+    '.cl-chat-quick,.cl-chat-pick{display:flex;align-items:center;gap:8px;padding:8px 14px 0;background:var(--jx-card,var(--card,#fbf7eb));flex:none;}',
+    '.cl-chat-quick[hidden],.cl-chat-pick[hidden]{display:none !important;}',
+    '.cl-quick-btn{height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--jx-line-strong,var(--line-strong,rgba(31,27,22,.22)));background:var(--jx-bg,var(--bg,#f4eedc));color:var(--jx-text-2,var(--text-2,#5c5347));font-size:12px;cursor:pointer;}',
+    '.cl-quick-btn:hover{background:var(--jx-raised,var(--raised,#f1e9d5));}',
+    '.cl-chat-pick img{width:40px;height:40px;border-radius:8px;object-fit:cover;border:1px solid var(--jx-line,var(--line,rgba(31,27,22,.12)));}',
+    '.cl-chat-pick img[hidden]{display:none !important;}',
+    '.cl-chat-pick span{flex:1;min-width:0;font-size:12px;color:var(--jx-muted,var(--muted,#8a7f70));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.cl-chat-pick button{border:none;background:var(--jx-raised,var(--raised,#f1e9d5));color:var(--jx-text-2,var(--text-2,#5c5347));border-radius:8px;height:26px;padding:0 10px;font-size:12px;cursor:pointer;}',
+    '.cl-compose{display:flex;align-items:flex-end;gap:8px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--jx-line,var(--line,rgba(31,27,22,.12)));background:var(--jx-card,var(--card,#fbf7eb));flex:none;}',
+    '.cl-img-btn{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:10px;border:1px solid var(--jx-line-strong,var(--line-strong,rgba(31,27,22,.22)));background:var(--jx-bg,var(--bg,#f4eedc));color:var(--jx-text-2,var(--text-2,#5c5347));padding:0;cursor:pointer;}',
+    '.cl-img-btn:hover{background:var(--jx-raised,var(--raised,#f1e9d5));}',
+    '#clChatInput{flex:1;min-height:40px;max-height:112px;padding:9px 12px;border-radius:10px;border:1px solid var(--jx-line-strong,var(--line-strong,rgba(31,27,22,.22)));background:var(--jx-bg,var(--bg,#f4eedc));color:var(--jx-text,var(--text,#1f1b16));font:inherit;font-size:14px;line-height:20px;resize:none;outline:none;}',
+    '#clChatInput:focus{border-color:var(--jx-accent,var(--brand,#d3123a));}',
+    '#clChatSendBtn{height:40px;padding:0 16px;border:none;border-radius:10px;background:var(--jx-accent,var(--brand,#d3123a));color:#fff;font:600 14px/1 inherit;flex:none;cursor:pointer;}',
+    '#clChatSendBtn:disabled{opacity:.6;cursor:not-allowed;}',
+    '@media (min-width:720px){#clChatWrap .cl-sheet{left:auto;right:24px;bottom:24px;width:min(410px,calc(100vw - 48px));margin:0;border-radius:18px;box-shadow:0 18px 50px rgba(31,27,22,.18);animation:clChatCard .24s cubic-bezier(.16,1,.3,1) both;}@keyframes clChatCard{from{transform:translateY(24px) scale(.97);opacity:0;}to{transform:none;opacity:1;}}}',
+    '#clImgZoom{display:none;position:fixed;inset:0;z-index:95;background:rgba(20,18,15,.92);align-items:center;justify-content:center;padding:24px;}',
+    '#clImgZoom.show{display:flex;}',
+    '#clImgZoom img{max-width:100%;max-height:86vh;object-fit:contain;border-radius:8px;}',
+    '#clImgZoom button{position:absolute;top:14px;right:14px;width:40px;height:40px;border:none;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:22px;cursor:pointer;}',
+    '#clToast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#1f1b16;color:#f4eedc;font-size:13px;line-height:20px;padding:8px 16px;border-radius:10px;z-index:99;display:none;max-width:88vw;text-align:center;}',
+  ].join('\n');
+
+  function mount() {
+    var st = document.createElement('style');
+    st.id = 'cl-pet-chat-style';
+    st.textContent = CSS;
+    document.head.appendChild(st);
+
+    var wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<div id="clPetWrap">' +
+        '<div class="cl-prompt" id="clPetPrompt" role="dialog" aria-label="可露希尔提示" hidden>' +
+          '<div class="cl-prompt-top"><span class="cl-prompt-name">可露希尔 · 工程部</span><button type="button" class="cl-prompt-x" id="clPromptClose" aria-label="收起提示">×</button></div>' +
+          '<p class="cl-prompt-text" id="clPromptText">博士，遇到什么问题了吗？</p>' +
+          '<div class="cl-prompt-foot">' +
+            '<span class="cl-online-tag" id="clPromptOnline"><i aria-hidden="true"></i><span>检测状态…</span></span>' +
+            '<button type="button" class="cl-prompt-cta" id="clOpenChatBtn">我需要反馈</button>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" id="clPetBtn" aria-label="点击可露希尔发起在线反馈" title="点击可露希尔在线反馈（可拖拽移动）">' +
+          '<img id="clPetImg" src="/api/pet/idle.webp" alt="可露希尔">' +
+          '<span id="clPetFallback" hidden>在线反馈</span>' +
+          '<span id="clPetBadge" hidden>0</span>' +
+        '</button>' +
+      '</div>' +
+      '<div id="clChatWrap">' +
+        '<div class="cl-backdrop" id="clChatBackdrop"></div>' +
+        '<div class="cl-sheet" role="dialog" aria-modal="true" aria-labelledby="clChatTitle">' +
+          '<div class="cl-chat-head">' +
+            '<div class="cl-chat-head-info">' +
+              '<h3 id="clChatTitle">在线反馈</h3>' +
+              '<div class="cl-chat-head-sub"><span class="cl-online-tag" id="clChatOnlineTag"><i aria-hidden="true"></i><span>正在连线…</span></span></div>' +
+            '</div>' +
+            '<button type="button" class="cl-chat-x" id="clChatCloseBtn" aria-label="关闭对话"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
+          '</div>' +
+          '<div class="cl-chat-msgs" id="clChatMsgs" aria-live="polite"></div>' +
+          '<div class="cl-chat-quick" id="clChatQuick" hidden><button type="button" class="cl-quick-btn" id="clAttachLinkBtn">+ 附带当前解析链接</button></div>' +
+          '<div class="cl-chat-pick" id="clChatPick" hidden><img id="clPickImg" alt="待发附件"><span id="clPickName"></span><button type="button" id="clPickClear">移除</button></div>' +
+          '<form class="cl-compose" id="clChatForm" novalidate>' +
+            '<button type="button" class="cl-img-btn" id="clImgBtn" aria-label="发送图片或视频" title="发送图片或视频（支持直接粘贴截图）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>' +
+            '<input type="file" id="clImgInput" accept="image/*,video/*" hidden>' +
+            '<textarea id="clChatInput" rows="1" maxlength="2000" placeholder="请输入反馈的问题......"></textarea>' +
+            '<button type="submit" id="clChatSendBtn">发送</button>' +
+          '</form>' +
+        '</div>' +
+      '</div>' +
+      '<div id="clImgZoom"><button type="button" id="clImgZoomClose" aria-label="关闭大图">×</button><img id="clImgZoomPic" alt="大图预览"></div>' +
+      '<div id="clToast" role="status"></div>';
+
+    while (wrap.firstChild) document.body.appendChild(wrap.firstChild);
+
+    var $c = function (id) { return document.getElementById(id); };
+    var petWrap = $c('clPetWrap');
+    var petBtn = $c('clPetBtn');
+    var petImg = $c('clPetImg');
+    var petFallback = $c('clPetFallback');
+    var petBadge = $c('clPetBadge');
+    var promptBox = $c('clPetPrompt');
+    var promptText = $c('clPromptText');
+    var promptOnline = $c('clPromptOnline');
+    var chatWrap = $c('clChatWrap');
+    var chatOnlineTag = $c('clChatOnlineTag');
+    var chatMsgs = $c('clChatMsgs');
+    var chatInput = $c('clChatInput');
+    var chatSendBtn = $c('clChatSendBtn');
+    var chatPick = $c('clChatPick');
+    var chatPickImg = $c('clPickImg');
+    var chatPickName = $c('clPickName');
+    var chatQuick = $c('clChatQuick');
+    var imgZoom = $c('clImgZoom');
+    var imgZoomPic = $c('clImgZoomPic');
+    var toastEl = $c('clToast');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.display = 'block';
+      clearTimeout(toastEl._t);
+      toastEl._t = setTimeout(function () { toastEl.style.display = 'none'; }, 2600);
+    }
+
+    function getDeviceId() {
+      try {
+        return localStorage.getItem('jx_device_uuid') || localStorage.getItem('device_id') || localStorage.getItem('ks_device') || '';
+      } catch (e) { return ''; }
+    }
+
+    function getCurrentUrlInput() {
+      var el = document.getElementById(INPUT_ID) || document.getElementById('urlInput') || document.getElementById('linkInput');
+      return (el && el.value || '').trim();
+    }
+
+    var sess = null;
+    try {
+      var raw = JSON.parse(localStorage.getItem(SESS_KEY) || 'null');
+      if (raw && typeof raw.sessionId === 'string' && typeof raw.token === 'string') sess = raw;
+    } catch (e) {}
+
+    var lineIdx = 0;
+    var chatOpen = false;
+    var adminOnline = false;
+    var lastMsgId = 0;
+    var renderedIds = {};
+    var pollTimer = null;
+    var statusTimer = null;
+    var petClipTimer = null;
+    var sending = false;
+    var pickFile = null;
+    var pickUrl = '';
+    var imgOk = true;
+
+    function saveSess(s) {
+      sess = s;
+      try {
+        if (s) localStorage.setItem(SESS_KEY, JSON.stringify(s));
+        else localStorage.removeItem(SESS_KEY);
+      } catch (e) {}
+    }
+
+    petImg.addEventListener('error', function () {
+      imgOk = false;
+      petImg.hidden = true;
+      petFallback.hidden = false;
+    });
+    petImg.addEventListener('load', function () {
+      if (imgOk && !petImg._preloaded) {
+        petImg._preloaded = true;
+        ['/api/pet/interact.webp', '/api/pet/happy.webp'].forEach(function (u) { var i = new Image(); i.src = u; });
+      }
+    });
+
+    function playPetClip(clip, ms) {
+      if (!imgOk) return;
+      clearTimeout(petClipTimer);
+      petImg.src = '/api/pet/' + clip;
+      petClipTimer = setTimeout(function () {
+        if (imgOk) petImg.src = '/api/pet/idle.webp';
+      }, ms || 2600);
+    }
+
+    function paintOnline(on) {
+      adminOnline = !!on;
+      [promptOnline, chatOnlineTag].forEach(function (el) {
+        if (!el) return;
+        el.classList.toggle('on', adminOnline);
+        var sp = el.querySelector('span');
+        if (sp) sp.textContent = adminOnline ? '站长在线 · 可实时回复' : '站长暂离 · 留言后上线必回';
+      });
+    }
+
+    function setUnreadBadge(n) {
+      if (n > 0 && !chatOpen) {
+        petBadge.textContent = n > 99 ? '99+' : String(n);
+        petBadge.hidden = false;
+      } else {
+        petBadge.hidden = true;
+      }
+    }
+
+    function fmtChatTime(ms) {
+      if (!ms) return '';
+      try {
+        var d = new Date(ms);
+        var p = function (n) { return n < 10 ? '0' + n : String(n); };
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+      } catch (e) { return ''; }
+    }
+
+    function addWelcome() {
+      if (chatMsgs.querySelector('.is-sys')) return;
+      var row = document.createElement('div');
+      row.className = 'cl-msg is-sys';
+      var bub = document.createElement('div');
+      bub.className = 'cl-bub';
+      bub.textContent = '博士好！我是可露希尔。遇到解析失败、保存不了或还有水印，直接发文字或截图就行——站长在线时会实时回复你，暂离时也会保存为留言，回头上线就能看到回复！';
+      row.appendChild(bub);
+      chatMsgs.appendChild(row);
+    }
+
+    function fileUrl(attKey) {
+      if (!sess || !attKey) return '';
+      return '/api/chat/file?key=' + encodeURIComponent(attKey) + '&sid=' + encodeURIComponent(sess.sessionId) + '&token=' + encodeURIComponent(sess.token);
+    }
+
+    function appendMsg(m) {
+      if (renderedIds[m.id]) return false;
+      renderedIds[m.id] = 1;
+      if (m.id > lastMsgId) lastMsgId = m.id;
+      var isAdmin = m.sender === 'admin';
+      var row = document.createElement('div');
+      row.className = 'cl-msg ' + (isAdmin ? 'is-admin' : 'is-user');
+      var bub = document.createElement('div');
+      bub.className = 'cl-bub';
+      if (m.body) {
+        var t = document.createElement('div');
+        t.textContent = m.body;
+        bub.appendChild(t);
+      }
+      if (m.attKey) {
+        var src = fileUrl(m.attKey);
+        if (/^video\//i.test(m.attType || '')) {
+          var vid = document.createElement('video');
+          vid.className = 'cl-c-vid';
+          vid.src = src;
+          vid.controls = true;
+          vid.preload = 'metadata';
+          vid.setAttribute('playsinline', '');
+          bub.appendChild(vid);
+        } else {
+          var img = document.createElement('img');
+          img.className = 'cl-c-img';
+          img.src = src;
+          img.alt = m.attName || '截图';
+          img.loading = 'lazy';
+          img.addEventListener('click', function () {
+            imgZoomPic.src = src;
+            imgZoom.classList.add('show');
+          });
+          bub.appendChild(img);
+        }
+      }
+      row.appendChild(bub);
+      var meta = document.createElement('div');
+      meta.className = 'cl-c-meta';
+      meta.textContent = (isAdmin ? '站长' : '我') + (m.createdAt ? ' · ' + fmtChatTime(m.createdAt) : '');
+      row.appendChild(meta);
+      chatMsgs.appendChild(row);
+      return true;
+    }
+
+    function scrollBottom(force) {
+      var near = chatMsgs.scrollHeight - chatMsgs.scrollTop - chatMsgs.clientHeight < 120;
+      if (force || near) chatMsgs.scrollTop = chatMsgs.scrollHeight;
+    }
+
+    function clearPick() {
+      if (pickUrl) { try { URL.revokeObjectURL(pickUrl); } catch (e) {} }
+      pickFile = null;
+      pickUrl = '';
+      $c('clImgInput').value = '';
+      chatPick.hidden = true;
+      chatPickImg.removeAttribute('src');
+    }
+
+    function setPick(file) {
+      if (!file) return;
+      var isImg = /^image\/(png|jpe?g|pjpeg|gif|webp|heic|heif|avif|bmp)$/i.test(file.type || '');
+      var isVid = /^video\/[a-z0-9.+-]+$/i.test(file.type || '');
+      if (!isImg && !isVid) { showToast('只支持发送常见格式的图片和视频'); return; }
+      if (file.size > 20 * 1024 * 1024) { showToast('单个文件不能超过 20MB'); return; }
+      clearPick();
+      pickFile = file;
+      pickUrl = URL.createObjectURL(file);
+      chatPickImg.hidden = isVid;
+      if (!isVid) chatPickImg.src = pickUrl;
+      chatPickName.textContent = (file.name || (isVid ? '视频' : '截图')) + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)';
+      chatPick.hidden = false;
+    }
+
+    async function refreshStatus(announce) {
+      try {
+        var u = '/api/chat/status' + (sess ? '?sessionId=' + encodeURIComponent(sess.sessionId) : '');
+        var hdr = sess ? { 'X-Chat-Token': sess.token } : {};
+        var r = await fetch(u, { headers: hdr, cache: 'no-store' });
+        var j = await r.json().catch(function () { return null; });
+        if (!j || !j.ok) return;
+        paintOnline(j.adminOnline);
+        if (sess && j.exists === false) {
+          saveSess(null); lastMsgId = 0; renderedIds = {}; setUnreadBadge(0); return;
+        }
+        var unread = Number(j.unreadUser) || 0;
+        setUnreadBadge(unread);
+        if (unread > 0 && !chatOpen && announce) {
+          promptText.textContent = '博士，站长回复你啦！快点开看看～';
+          promptBox.hidden = false;
+          playPetClip('happy.webp', 3000);
+        }
+      } catch (e) {}
+    }
+
+    async function pollMessages(initial) {
+      if (!sess) { refreshStatus(false); return; }
+      try {
+        var r = await fetch('/api/chat/messages?sessionId=' + encodeURIComponent(sess.sessionId) + '&afterId=' + lastMsgId, {
+          headers: { 'X-Chat-Token': sess.token },
+          cache: 'no-store',
+        });
+        var j = await r.json().catch(function () { return null; });
+        if (!j || !j.ok) {
+          if (r.status === 403) { saveSess(null); lastMsgId = 0; renderedIds = {}; }
+          return;
+        }
+        paintOnline(j.adminOnline);
+        if (j.exists === false) { saveSess(null); lastMsgId = 0; renderedIds = {}; return; }
+        var gotAdmin = false, added = false;
+        (j.messages || []).forEach(function (m) {
+          if (appendMsg(m)) { added = true; if (m.sender === 'admin') gotAdmin = true; }
+        });
+        setUnreadBadge(0);
+        if (added) {
+          scrollBottom(initial);
+          if (!initial && gotAdmin) playPetClip('happy.webp', 2800);
+        }
+      } catch (e) {}
+    }
+
+    function startChatPoll() {
+      clearTimeout(pollTimer);
+      if (!chatOpen) return;
+      pollTimer = setTimeout(async function () {
+        if (chatOpen && !document.hidden) await pollMessages(false);
+        startChatPoll();
+      }, 2500);
+    }
+
+    function openChat(prefill) {
+      promptBox.hidden = true;
+      chatOpen = true;
+      setUnreadBadge(0);
+      addWelcome();
+      chatQuick.hidden = !/https?:\/\//i.test(getCurrentUrlInput());
+      if (prefill && !chatInput.value.trim()) chatInput.value = prefill;
+      chatWrap.classList.add('show');
+      document.body.style.overflow = 'hidden';
+      if (sess) pollMessages(true); else refreshStatus(false);
+      startChatPoll();
+      setTimeout(function () { chatInput.focus(); }, 60);
+    }
+
+    function closeChat() {
+      chatOpen = false;
+      clearTimeout(pollTimer);
+      chatWrap.classList.remove('show');
+      document.body.style.overflow = '';
+    }
+
+    async function sendMsg() {
+      if (sending) return;
+      var text = chatInput.value.trim();
+      if (!text && !pickFile) { chatInput.focus(); return; }
+      sending = true;
+      chatSendBtn.disabled = true;
+      chatSendBtn.textContent = '发送中…';
+      try {
+        var headers = {};
+        if (sess) headers['X-Chat-Token'] = sess.token;
+        if (typeof window.jxParseHeaders === 'function') {
+          var extra = window.jxParseHeaders();
+          if (extra && extra['X-Device-Fp']) headers['X-Device-Fp'] = extra['X-Device-Fp'];
+        }
+        var dev = getDeviceId();
+        var init = { method: 'POST', headers: headers };
+        if (pickFile) {
+          var fd = new FormData();
+          if (sess) { fd.append('sessionId', sess.sessionId); fd.append('token', sess.token); }
+          fd.append('body', text);
+          fd.append('page', location.href);
+          if (dev) fd.append('deviceId', dev);
+          fd.append('image', pickFile, pickFile.name || 'file');
+          init.body = fd;
+        } else {
+          headers['Content-Type'] = 'application/json';
+          init.body = JSON.stringify({
+            sessionId: sess ? sess.sessionId : '',
+            token: sess ? sess.token : '',
+            body: text,
+            page: location.href,
+            deviceId: dev,
+          });
+        }
+        var r = await fetch('/api/chat/send', init);
+        var j = await r.json().catch(function () { return null; });
+        if (!j || !j.ok) {
+          showToast('发送失败：' + ((j && j.error) || ('HTTP ' + r.status)));
+          return;
+        }
+        if (j.sessionId && j.token) saveSess({ sessionId: j.sessionId, token: j.token });
+        paintOnline(j.adminOnline);
+        chatInput.value = '';
+        clearPick();
+        if (j.message) { appendMsg(j.message); scrollBottom(true); }
+      } catch (e) {
+        showToast('网络错误，请稍后重试');
+      } finally {
+        sending = false;
+        chatSendBtn.disabled = false;
+        chatSendBtn.textContent = '发送';
+      }
+    }
+
+    $c('clPromptClose').onclick = function () { promptBox.hidden = true; };
+    $c('clOpenChatBtn').onclick = function () { openChat(); };
+    $c('clChatBackdrop').onclick = closeChat;
+    $c('clChatCloseBtn').onclick = closeChat;
+    $c('clImgZoomClose').onclick = function () { imgZoom.classList.remove('show'); };
+    imgZoom.addEventListener('click', function (e) { if (e.target === imgZoom) imgZoom.classList.remove('show'); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (imgZoom.classList.contains('show')) imgZoom.classList.remove('show');
+        else if (chatOpen) closeChat();
+      }
+    });
+    $c('clChatForm').addEventListener('submit', function (e) { e.preventDefault(); sendMsg(); });
+    chatInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.innerWidth >= 720) { e.preventDefault(); sendMsg(); }
+    });
+    chatInput.addEventListener('paste', function (e) {
+      var items = (e.clipboardData && e.clipboardData.items) || [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].kind === 'file' && items[i].type && items[i].type.indexOf('image/') === 0) {
+          var f = items[i].getAsFile();
+          if (f) { setPick(f); e.preventDefault(); break; }
+        }
+      }
+    });
+    $c('clImgBtn').onclick = function () { $c('clImgInput').click(); };
+    $c('clImgInput').onchange = function () { if ($c('clImgInput').files && $c('clImgInput').files[0]) setPick($c('clImgInput').files[0]); };
+    $c('clPickClear').onclick = clearPick;
+    $c('clAttachLinkBtn').onclick = function () {
+      var raw = getCurrentUrlInput().slice(0, 500);
+      if (!raw) return;
+      chatInput.value = chatInput.value.trim() ? (chatInput.value.trim() + '\n' + raw) : ('这条链接有问题：' + raw + '\n');
+      chatQuick.hidden = true;
+      chatInput.focus();
+    };
+
+    function clampPet(x, y) {
+      var r = petBtn.getBoundingClientRect();
+      var w = r.width || 96, h = r.height || 96;
+      return {
+        x: Math.min(Math.max(8, x), window.innerWidth - w - 8),
+        y: Math.min(Math.max(12, y), window.innerHeight - h - 12),
+      };
+    }
+    function applyPetPos(side, bottom) {
+      petWrap.style.top = 'auto';
+      petWrap.style.bottom = Math.min(Math.max(12, bottom), Math.max(16, window.innerHeight - 120)) + 'px';
+      if (side === 'left') {
+        petWrap.classList.add('is-left');
+        petWrap.style.left = '12px';
+        petWrap.style.right = 'auto';
+      } else {
+        petWrap.classList.remove('is-left');
+        petWrap.style.right = '12px';
+        petWrap.style.left = 'auto';
+      }
+    }
+    try {
+      var savedPos = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+      if (savedPos && (savedPos.side === 'left' || savedPos.side === 'right') && typeof savedPos.bottom === 'number') {
+        applyPetPos(savedPos.side, savedPos.bottom);
+      }
+    } catch (e) {}
+
+    var sx = 0, sy = 0, ox = 0, oy = 0, moved = false, dragging = false;
+    petBtn.addEventListener('pointerdown', function (e) {
+      dragging = true; moved = false;
+      var r = petBtn.getBoundingClientRect();
+      ox = r.left; oy = r.top; sx = e.clientX; sy = e.clientY;
+      try { petBtn.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    petBtn.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+      if (!moved) return;
+      promptBox.hidden = true;
+      var p = clampPet(ox + dx, oy + dy);
+      var r = petBtn.getBoundingClientRect();
+      petWrap.style.left = p.x + 'px';
+      petWrap.style.right = 'auto';
+      petWrap.style.top = 'auto';
+      petWrap.style.bottom = Math.max(12, window.innerHeight - p.y - (r.height || 96)) + 'px';
+    });
+    function endDrag() {
+      if (!dragging) return;
+      dragging = false;
+      if (!moved) return;
+      var r = petBtn.getBoundingClientRect();
+      var side = (r.left + r.width / 2 < window.innerWidth / 2) ? 'left' : 'right';
+      var bottom = Math.max(12, window.innerHeight - r.bottom);
+      applyPetPos(side, bottom);
+      try { localStorage.setItem(POS_KEY, JSON.stringify({ side: side, bottom: Math.round(bottom) })); } catch (e) {}
+    }
+    petBtn.addEventListener('pointerup', endDrag);
+    petBtn.addEventListener('pointercancel', endDrag);
+    petBtn.addEventListener('click', function () {
+      if (moved) { moved = false; return; }
+      if (!promptBox.hidden) { promptBox.hidden = true; return; }
+      playPetClip('interact.webp', 2600);
+      promptText.textContent = LINES[lineIdx % LINES.length];
+      lineIdx++;
+      promptBox.hidden = false;
+      refreshStatus(false);
+    });
+
+    var rcBtn = document.getElementById('rightsComplaint');
+    function openCopyrightChat() {
+      openChat('【版权投诉】\n原作品链接：\n与作品的权利关系：\n联系方式：');
+    }
+    if (rcBtn) rcBtn.addEventListener('click', openCopyrightChat);
+    if (new URLSearchParams(location.search).get('feedback') === 'copyright') openCopyrightChat();
+
+    window.__clOpenChat = openChat;
+
+    function startStatusPoll() {
+      clearTimeout(statusTimer);
+      if (!sess) return;
+      statusTimer = setTimeout(async function () {
+        if (!document.hidden && !chatOpen && sess) await refreshStatus(true);
+        startStatusPoll();
+      }, 25000);
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) {
+        if (chatOpen) pollMessages(false);
+        else if (sess) refreshStatus(true);
+      }
+    });
+    refreshStatus(true);
+    startStatusPoll();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+  else mount();
+})();
