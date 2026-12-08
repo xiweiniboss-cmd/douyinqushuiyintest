@@ -22,7 +22,7 @@ test('strict storage: 30 concurrent requests share one SQLite admission, daily q
  const db=sqliteD1(),env={PARSE_DB:db};
  const rs=await Promise.all(Array.from({length:30},(_,i)=>take(env,'2001:db8:1:2::'+(100+i).toString(16))));
  assert.equal(rs.filter(x=>x.ok).length,1);
- db.db.exec('UPDATE rate_counter SET n=20,last=0');
+ db.db.exec('UPDATE rate_counter SET n=30,last=0');
  assert.equal((await take(env,ip)).status,429);
 });
 test('strict storage: actual parse route returns 503 without calling upstream on missing/broken D1',async()=>{

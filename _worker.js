@@ -36,12 +36,12 @@ function ipLimitKey(ip) {
   return parts.join(':') + '::/64';
 }
 // ================= 原子频控（D1 rate_counter，和微博站共用同一张表） =================
-// 冷却 60 秒 + 每 IP（IPv6 按 /64）每天（北京时间）20 次。解析之前用一条 UPSERT 原子地「判断 + 占坑」：
-//   并发一批请求只有第一个能占到坑；失败的解析也算一次（不能拿坏链接无限刷上游接口）。
+// 每 IP（IPv6 按 /64）每个北京时间自然日最多成功解析 30 次。
+// 调用上游前原子记录 60 秒冷却，拿到结果后再原子增加成功次数。
 // D1 出错 / 超过 2 秒：直接拒绝（503「服务繁忙，请稍后再试」），不再退回 KV。
 // 缺少 PARSE_DB 同样拒绝；本地测试需提供 D1，预览不再回退 KV。
 const RL_COOLDOWN_SECS = 60;
-const RL_DAILY_LIMIT = 20;
+const RL_DAILY_LIMIT = 30;
 const RL_TIMEOUT_MS = 2000;
 function rlDate(now = Date.now()) {
   return new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -73,11 +73,11 @@ async function rateTake(env, site, rawIp, limit = RL_DAILY_LIMIT, cooldownSecs =
   if (db && typeof db.prepare === 'function') {
     try {
       const got = await rlWithTimeout(db.prepare(
-        'INSERT INTO rate_counter (k, n, last, exp) SELECT ?, 1, ?, ? WHERE NOT EXISTS ' +
+        'INSERT INTO rate_counter (k, n, last, exp) SELECT ?, 0, ?, ? WHERE NOT EXISTS ' +
         '(SELECT 1 FROM rate_counter WHERE k >= ? AND k < ? AND last > ?) ' +
-        'ON CONFLICT(k) DO UPDATE SET n = n + 1, last = excluded.last WHERE rate_counter.n < ? RETURNING n'
+        'ON CONFLICT(k) DO UPDATE SET last = excluded.last WHERE rate_counter.n < ? RETURNING n'
       ).bind(k, now, now + 2 * 86400000, lowerKey, upperKey, cutoff, limit).first(), RL_TIMEOUT_MS);
-      if (got) return { ok: true };
+      if (got) return { ok: true, key: k, admittedAt: now };
       const cur = await rlWithTimeout(db.prepare(
         'SELECT (SELECT n FROM rate_counter WHERE k = ?) AS n, MAX(last) AS last FROM rate_counter WHERE k >= ? AND k < ?'
       ).bind(k, lowerKey, upperKey).first(), RL_TIMEOUT_MS);
@@ -86,6 +86,19 @@ async function rateTake(env, site, rawIp, limit = RL_DAILY_LIMIT, cooldownSecs =
   }
   return RL_BUSY; // Missing D1 is a configuration failure, including public previews.
 }
+async function rateConfirm(env, { key, admittedAt }) {
+  try {
+    const row = await rlWithTimeout(env.PARSE_DB.prepare(
+      'UPDATE rate_counter SET n = n + 1 WHERE k = ? AND n < ? RETURNING n'
+    ).bind(key, RL_DAILY_LIMIT).first(), RL_TIMEOUT_MS);
+    if (row) return { ok: true };
+    const now = Date.now();
+    const denied = rlDeny(now, 0, RL_DAILY_LIMIT);
+    if (rlDate(now) !== rlDate(admittedAt)) denied.retryAfter = 1;
+    return denied;
+  } catch { return RL_BUSY; }
+}
+
 async function rateUsed(env, site, rawIp) {
   const ip = ipLimitKey(rawIp);
   if (!ip) return null;
@@ -815,6 +828,13 @@ async function rankVideosBySize(videos) {
 }
 
 // ---------- 解析 ----------
+
+function parseRateError(rate) {
+  const response = json({ ok: false, error: rate.msg }, rate.status);
+  if (rate.retryAfter) response.headers.set('Retry-After', String(rate.retryAfter));
+  return response;
+}
+
 async function handleParse(request, env) {
   const apiKey = (env.REDFOX_API_KEY || '').trim();
   if (!apiKey) return json({ ok: false, error: '解析服务暂不可用，请稍后重试' }, 503);
@@ -839,19 +859,17 @@ async function handleParse(request, env) {
     if (!tsOk) return json({ ok: false, error: '人机验证未通过，请重试' }, 403);
   }
 
-  // 频控：冷却 60 秒 + 每 IP 每天 20 次。解析前原子占坑（D1），并发打不穿，失败也算一次
+  // 频控：先记录冷却，成功后再计入日额度
   const parseIp = request.headers.get('cf-connecting-ip') || '';
   const deviceId = new URL(request.url).searchParams.get('deviceId') || '';
   const rl = await rateTake(env, 'douyin', parseIp);
-  if (!rl.ok) {
-    const response = json({ ok: false, error: rl.msg }, rl.status);
-    if (rl.retryAfter) response.headers.set('Retry-After', String(rl.retryAfter));
-    return response;
-  }
+  if (!rl.ok) return parseRateError(rl);
 
   plPass(request); // 人机验证 + 冷却 + 每日次数都过了：这次解析才记进 D1 parse_log
   try {
     const result = await parseShareViaRedFox(shareText, apiKey, debug);
+    const completed = await rateConfirm(env, rl);
+    if (!completed.ok) return parseRateError(completed);
     // 探测各视频地址大小，大小正常的排前面；探测失败保持原顺序
     try {
       const ranked = await rankVideosBySize(result.videos);

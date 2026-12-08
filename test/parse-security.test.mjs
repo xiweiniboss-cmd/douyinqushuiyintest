@@ -44,7 +44,7 @@ test('Siteverify 拒绝时保留额度，通过本站验证后才访问上游', 
   assert.equal(failed.status, 502);
   assert.doesNotMatch(await failed.text(), /private diagnostic|RedFoxHub/);
   assert.ok(upstream > 0);
-  assert.equal(await quota(), 1);
+  assert.equal(await quota(), 0);
   const limited = await parse('second');
   assert.equal(limited.status, 429);
   const retry = Number(limited.headers.get('Retry-After'));
@@ -55,7 +55,7 @@ test('日额度用尽时 Retry-After 指向北京时间次日零点', async (t) 
   const now = Date.parse('2026-12-01T23:59:42+08:00');
   t.mock.method(Date, 'now', () => now);
   const db = sqliteD1();
-  db.db.prepare('INSERT INTO rate_counter VALUES (?,20,?,?)')
+  db.db.prepare('INSERT INTO rate_counter VALUES (?,30,?,?)')
     .run('douyin:' + ip + ':2026-12-01', now - 60000, now + 86400000);
   const res = await call({ PARSE_DB: db, TURNSTILE_DISABLED: '1', REDFOX_API_KEY: 'test' }, '/api/parse');
   assert.equal(res.status, 429);
@@ -66,7 +66,7 @@ test('两个设备在同一 IP 下共用最后一次额度', async (t) => {
   let now = Date.parse('2026-12-01T12:00:00+08:00');
   t.mock.method(Date, 'now', () => now);
   const db = sqliteD1();
-  db.db.prepare('INSERT INTO rate_counter VALUES (?,19,?,?)')
+  db.db.prepare('INSERT INTO rate_counter VALUES (?,29,?,?)')
     .run('douyin:' + ip + ':2026-12-01', now - 60000, now + 86400000);
   const env = { PARSE_DB: db, TURNSTILE_SECRET_KEY: 'test', REDFOX_API_KEY: 'test' };
   let paidCalls = 0;
@@ -95,17 +95,17 @@ test('日额度在零点重置，60 秒冷却连续计算', async (t) => {
   let now = Date.parse('2026-12-01T23:59:50+08:00');
   t.mock.method(Date, 'now', () => now);
   const db = sqliteD1();
-  db.db.prepare('INSERT INTO rate_counter VALUES (?,20,?,?)')
+  db.db.prepare('INSERT INTO rate_counter VALUES (?,30,?,?)')
     .run('douyin:' + ip + ':2026-12-01', now, now + 86400000);
   const env = { PARSE_DB: db, TURNSTILE_DISABLED: '1', REDFOX_API_KEY: 'test' };
   assert.equal((await call(env, '/api/parse')).headers.get('Retry-After'), '60');
   now += 10000;
-  assert.equal((await (await call(env, '/api/parse-quota')).json()).remaining, 20);
+  assert.equal((await (await call(env, '/api/parse-quota')).json()).remaining, 30);
   const blocked = await call(env, '/api/parse');
   assert.equal(blocked.status, 429);
   assert.equal(blocked.headers.get('Retry-After'), '50');
   now += 50000;
   t.mock.method(globalThis, 'fetch', async () => Response.json({ code: 4001 }));
-  await call(env, '/api/parse');
-  assert.equal((await (await call(env, '/api/parse-quota')).json()).used, 1);
+  assert.equal((await call(env, '/api/parse')).status, 502);
+  assert.equal((await (await call(env, '/api/parse-quota')).json()).used, 0);
 });
