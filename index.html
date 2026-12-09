@@ -647,9 +647,6 @@ var deviceId = (function(){
   })();
   
   var JxTsParse = JxTs.make('tsParseWidget');
-  function ensureTurnstileScript(){
-    return JxTs.siteKey().then(function(k){ if (!k) throw new Error('no site key'); return JxTs.script().then(function(){ return k; }); });
-  }
 
   /* 旧反馈表单已替换为可露希尔桌宠在线反馈（pet-chat.js） */
 
