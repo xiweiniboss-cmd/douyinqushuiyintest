@@ -1,3 +1,4 @@
+import { permitted } from './helpers/permit.mjs';
 // 解析记录预览卡片（parse-log v3）：成功解析时把封面 / 标题 / 类型写进 D1 parse_log；线上库没迁移时照样能写。运行：node --test test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,7 +37,7 @@ async function run(d1, data) {
   try {
     const r = new Request('https://example-site.pages.dev/api/parse?url=' + encodeURIComponent(LINK), { headers: { 'cf-connecting-ip': '198.51.100.' + (ipN++), 'x-device-id': '11111111-2222-4333-8444-555555555555' } });
     Object.defineProperty(r, 'cf', { value: { country: 'CN' } });
-    const resp = await worker.fetch(r, { TURNSTILE_DISABLED: '1', PARSE_DB: d1, REDFOX_API_KEY: 'fake' }, ctx);
+    const resp = await worker.fetch(r, { TURNSTILE_DISABLED: '1', PARSE_DB: d1, ...permitted, REDFOX_API_KEY: 'fake' }, ctx);
     while (jobs.length) await jobs.shift();
     return resp;
   } finally { globalThis.fetch = orig; }

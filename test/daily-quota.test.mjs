@@ -1,3 +1,4 @@
+import { permitted } from './helpers/permit.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sqliteD1 } from './helpers/d1.mjs';
@@ -22,7 +23,7 @@ test('成功才扣日额度，前 30 次成功，第 31 次拒绝，零点恢复
     return new Response('', { status: 404 });
   });
 
-  const env = { PARSE_DB: sqliteD1(), TURNSTILE_DISABLED: '1', REDFOX_API_KEY: 'test' };
+  const env = { PARSE_DB: sqliteD1(), TURNSTILE_DISABLED: '1', ...permitted, REDFOX_API_KEY: 'test' };
   function call(path) {
     const url = new URL(path, origin);
     if (path === '/api/parse') url.searchParams.set('url', link);
