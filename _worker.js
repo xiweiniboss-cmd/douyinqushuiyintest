@@ -2252,6 +2252,26 @@ async function budgetDeadline(operation) {
   } finally { clearTimeout(timer); }
 }
 
+// Convert the original JSON number token before binary floating-point rounding.
+// A fractional smallest unit is charged as one whole unit. Bound parsing work;
+// unrepresentable or malformed receipts require reconciliation with the fuse off.
+function receiptUnits(source, scale) {
+  if (!source || source.length > 256 || !Number.isSafeInteger(scale) || scale <= 0) return null;
+  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(source);
+  if (!match) return null;
+  const [, sign, integer, fraction = '', exponent = '0'] = match;
+  const coefficient = BigInt(integer + fraction) * BigInt(scale);
+  if (coefficient === 0n) return 0;
+  if (sign) return null;
+  const digits = coefficient.toString();
+  const decimalPoint = digits.length + Number(exponent) - fraction.length;
+  if (decimalPoint <= 0) return 1;
+  if (decimalPoint > 16) return null;
+  const whole = digits.slice(0,decimalPoint).padEnd(decimalPoint,'0');
+  const units = Number(whole) + Number(/[1-9]/.test(digits.slice(decimalPoint)));
+  return Number.isSafeInteger(units) ? units : null;
+}
+
 function redfoxClient(request, env, site, input) {
   const owner = crypto.randomUUID();
   const seen = new Set();
@@ -2322,16 +2342,31 @@ function redfoxClient(request, env, site, input) {
       const http = response.status;
       const body = await response.clone().text();
       let payload;
-      try { payload = JSON.parse(body); } catch { /* Some terminal HTTP responses are HTML. */ }
-      const charged = receipt.field && payload?.[receipt.field];
-      const units = typeof charged === 'number' ? charged * receipt.scale : NaN;
-      const actual = Number.isSafeInteger(units) && units >= 0 ? units : null;
+      const numberTokens = new WeakMap();
+      try {
+        payload = receipt.field ? JSON.parse(body, function(key, value, context) {
+          if (key === receipt.field && typeof value === 'number') numberTokens.set(this, context?.source);
+          return value;
+        }) : JSON.parse(body);
+      } catch { /* Some terminal HTTP responses are HTML. */ }
+      const hasReceipt = receipt.field && payload != null && Object.hasOwn(payload, receipt.field);
+      const actual = hasReceipt ? receiptUnits(numberTokens.get(payload),receipt.scale) : null;
       // Confirm only observed responses. A lost response keeps its full estimate.
       try {
-        const recorded = await budgetDeadline(env.REDFOX_BUDGET_DB.prepare(
+        const db = env.REDFOX_BUDGET_DB;
+        const confirmation = db.prepare(
           'UPDATE rf_attempt SET upstream_http=?, actual=? WHERE request_id=? AND ordinal=? AND owner=? RETURNING ordinal'
-        ).bind(http,actual,requestId,attempt,owner).first());
-        if (!recorded) throw protection();
+        ).bind(http,actual,requestId,attempt,owner);
+        if (hasReceipt && actual === null) {
+          // No honest numeric actual can be stored. Preserve the estimate and stop
+          // all sites in the same transaction as the observed response is recorded.
+          const [recorded] = await budgetDeadline(db.batch([
+            confirmation, db.prepare('UPDATE rf_control SET enabled=0 WHERE id=1')
+          ]));
+          if (!recorded.results?.length) throw protection();
+        } else if (!await budgetDeadline(confirmation.first())) {
+          throw protection();
+        }
       } catch { throw protection(); }
       const code = /^\d{1,6}$/.test(String(payload?.code)) ? Number(payload.code) : null;
       const message = String(payload?.msg || payload?.message || '');
