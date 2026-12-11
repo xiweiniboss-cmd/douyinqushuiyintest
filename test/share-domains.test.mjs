@@ -1,3 +1,4 @@
+import { permitted } from './helpers/permit.mjs';
 // 分享域名白名单：抖音老域名 amemv.com要认，冒充域名要拒。运行：node --test test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +24,7 @@ globalThis.fetch = async (u) => {
 let n = 0;
 async function parse(text) {
   calls = [];
-  const env = { TURNSTILE_DISABLED: '1', FEEDBACK_KV: memKV(), REDFOX_API_KEY: 'fake', ASSETS: { fetch: async () => new Response('asset') } };
+  const env = { TURNSTILE_DISABLED: '1', FEEDBACK_KV: memKV(), ...permitted, REDFOX_API_KEY: 'fake', ASSETS: { fetch: async () => new Response('asset') } };
   const ctx = { waitUntil() {}, passThroughOnException() {} };
   const req = new Request('https://douyinqushuiyin.pages.dev/api/parse?url=' + encodeURIComponent(text), { headers: { 'cf-connecting-ip': '198.51.100.' + (++n) } });
   const r = await mod.fetch(req, env, ctx);

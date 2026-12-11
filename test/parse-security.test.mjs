@@ -1,3 +1,4 @@
+import { permitted } from './helpers/permit.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../_worker.js';
@@ -14,7 +15,7 @@ function call(env, path, deviceId = 'first', headers = {}) {
 }
 
 test('Siteverify 拒绝时保留额度，通过本站验证后才访问上游', async (t) => {
-  const env = { PARSE_DB: sqliteD1(), TURNSTILE_SECRET_KEY: 'test', REDFOX_API_KEY: 'test' };
+  const env = { PARSE_DB: sqliteD1(), TURNSTILE_SECRET_KEY: 'test', ...permitted, REDFOX_API_KEY: 'test' };
   let verdict;
   let verifyStatus = 200;
   let upstream = 0;
@@ -57,7 +58,7 @@ test('日额度用尽时 Retry-After 指向北京时间次日零点', async (t) 
   const db = sqliteD1();
   db.db.prepare('INSERT INTO rate_counter VALUES (?,30,?,?)')
     .run('douyin:' + ip + ':2026-12-01', now - 60000, now + 86400000);
-  const res = await call({ PARSE_DB: db, TURNSTILE_DISABLED: '1', REDFOX_API_KEY: 'test' }, '/api/parse');
+  const res = await call({ PARSE_DB: db, TURNSTILE_DISABLED: '1', ...permitted, REDFOX_API_KEY: 'test' }, '/api/parse');
   assert.equal(res.status, 429);
   assert.equal(res.headers.get('Retry-After'), '18');
 });
@@ -68,7 +69,7 @@ test('两个设备在同一 IP 下共用最后一次额度', async (t) => {
   const db = sqliteD1();
   db.db.prepare('INSERT INTO rate_counter VALUES (?,29,?,?)')
     .run('douyin:' + ip + ':2026-12-01', now - 60000, now + 86400000);
-  const env = { PARSE_DB: db, TURNSTILE_SECRET_KEY: 'test', REDFOX_API_KEY: 'test' };
+  const env = { PARSE_DB: db, TURNSTILE_SECRET_KEY: 'test', ...permitted, REDFOX_API_KEY: 'test' };
   let paidCalls = 0;
   t.mock.method(globalThis, 'fetch', async (url) => {
     if (String(url).endsWith('/siteverify')) return Response.json({ success: true, hostname });
@@ -97,7 +98,7 @@ test('日额度在零点重置，60 秒冷却连续计算', async (t) => {
   const db = sqliteD1();
   db.db.prepare('INSERT INTO rate_counter VALUES (?,30,?,?)')
     .run('douyin:' + ip + ':2026-12-01', now, now + 86400000);
-  const env = { PARSE_DB: db, TURNSTILE_DISABLED: '1', REDFOX_API_KEY: 'test' };
+  const env = { PARSE_DB: db, TURNSTILE_DISABLED: '1', ...permitted, REDFOX_API_KEY: 'test' };
   assert.equal((await call(env, '/api/parse')).headers.get('Retry-After'), '60');
   now += 10000;
   assert.equal((await (await call(env, '/api/parse-quota')).json()).remaining, 30);

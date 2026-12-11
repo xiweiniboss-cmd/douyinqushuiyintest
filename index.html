@@ -92,7 +92,7 @@ function jxParseHeaders(h) {
       <div class="jx-brand-name">抖音解析</div>
       <div class="jx-brand-sub">无水印下载</div>
     </div>
-    <p class="jx-quota">今日剩余 <b id="quotaCount">-</b> 次</p>
+    <p class="jx-quota">本站今日剩余成功解析 <b id="quotaCount">-</b> 次 · 另受共享上游额度保护</p>
   </header>
 
   <section class="jx-hero">
@@ -707,7 +707,7 @@ var deviceId = (function(){
     if (deviceId) apiUrl += '&deviceId=' + encodeURIComponent(deviceId);
     var headers = jxParseHeaders();
     if (tsToken) headers['X-Turnstile-Token'] = tsToken;
-    return fetch(apiUrl, { headers: headers })
+    return fetch(apiUrl, { headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() } })
       .then(function(r){ return r.text().then(function(t){
         var ct = r.headers.get('content-type') || '';
         if(!/json/i.test(ct)) throw new Error('服务异常（HTTP ' + r.status + '），请稍后重试');
