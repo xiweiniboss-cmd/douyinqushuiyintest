@@ -918,7 +918,7 @@ async function handleParse(request, env) {
       if (debug && e.debug) body.debug = e.debug;
       return json(body, 502);
     }
-  });
+  }, rl.admittedAt + RL_COOLDOWN_SECS * 1000);
 }
 
 // Content-Disposition：filename 给 ASCII 兜底，filename* 给 UTF-8 原名（RFC 6266 / 5987），中文标题在 iPhone / Chrome 都不乱码
@@ -2216,16 +2216,28 @@ export default {
 };
 
 // Shared by all six independently published Pages projects.
-function protection(status = 503, retry = 60) {
+function remainingSeconds(deadline) {
+  return Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
+}
+
+function protection(status = 503, retryAt) {
   const text = status === 429 ? '共享上游额度已达保护上限，请稍后重试'
     : status === 409 ? '这次解析已受理，请勿重复提交'
     : '共享上游保护暂不可用，请稍后重试';
-  return Object.assign(new Error(text), { protectedStatus: status, retry });
+  const error = Object.assign(new Error(text), { protectedStatus: status });
+  // Only daily denials use Beijing midnight. Storage failures have a short backoff.
+  if (status === 503) retryAt = Date.now() + 60000;
+  if (retryAt === undefined) return Object.assign(error, { retry: 60 });
+  error.retryAt = retryAt;
+  // Keep the existing seconds accessor for callers inspecting a caught error.
+  return Object.defineProperty(error, 'retry', { get: () => remainingSeconds(retryAt) });
 }
 
-function protectionResponse(error) {
+function protectionResponse(error, cooldownUntil = 0) {
+  const retry = error.protectedStatus === 429 && error.retryAt !== undefined
+    ? remainingSeconds(Math.max(error.retryAt, cooldownUntil)) : error.retry;
   return Response.json({ ok: false, error: error.message }, { status: error.protectedStatus,
-    headers: { 'Retry-After': String(error.retry), 'Cache-Control': 'no-store' } });
+    headers: { 'Retry-After': String(retry), 'Cache-Control': 'no-store' } });
 }
 
 function trustedNetwork(request) {
@@ -2290,7 +2302,7 @@ function redfoxClient(request, env, site, input) {
   async function attemptFetch(url, init) {
     const path = new URL(url).pathname;
     if (new URL(url).origin !== 'https://redfox.hk') throw protection();
-    let day, retry, requestId, attempt, receipt;
+    let day, requestId, attempt, receipt;
     try {
       const secret = env.REDFOX_NETWORK_SECRET;
       if (!secret || !env.REDFOX_BUDGET_DB) throw protection();
@@ -2310,7 +2322,7 @@ function redfoxClient(request, env, site, input) {
       seen.add(candidate);
       const now = Date.now(), local = now + 28800000;
       day = new Date(local).toISOString().slice(0,10);
-      retry = Math.ceil((86400000 - local % 86400000) / 1000);
+      const resetAt = now + 86400000 - (local % 86400000);
       const db = env.REDFOX_BUDGET_DB;
       // One SQLite write arbitrates both caps, request ownership and candidate uniqueness.
       const row = await budgetDeadline(db.prepare(`
@@ -2327,11 +2339,11 @@ function redfoxClient(request, env, site, input) {
       `).bind(requestId,owner,ordinal,candidate,day,network,site,path,day,network,ordinal,requestId,owner).first());
       if (!row) {
         const previous = await budgetDeadline(db.prepare('SELECT owner FROM rf_attempt WHERE request_id=? AND ordinal=0').bind(requestId).first());
-        throw previous && previous.owner !== owner ? protection(409) : protection(429,retry);
+        throw previous && previous.owner !== owner ? protection(409) : protection(429, resetAt);
       }
       receipt = row;
       attempt = ordinal++;
-      if (new Date(Date.now()+28800000).toISOString().slice(0,10) !== day) throw protection(429,1);
+      if (new Date(Date.now()+28800000).toISOString().slice(0,10) !== day) throw protection(429, resetAt);
     } catch (error) {
       if (error.protectedStatus || error.message === '重复候选链接') throw error;
       throw protection();
@@ -2339,6 +2351,7 @@ function redfoxClient(request, env, site, input) {
     // Ambiguous sends are never refunded or dispatched again by this owner.
     try {
       const response = await fetch(url, { ...init, redirect:'manual' });
+      const receivedAt = Date.now();
       const http = response.status;
       const body = await response.clone().text();
       let payload;
@@ -2375,7 +2388,7 @@ function redfoxClient(request, env, site, input) {
       else if ([401,403].includes(http) || [401,403,4001,3106,3107].includes(code)) reason = 'auth';
       else if (http === 402 || code === 402 || /余额不足|欠费|insufficient|balance/i.test(message)) reason = 'balance';
       if (reason) {
-        const error = protection(reason === 'rate_limit' ? 429 : 502);
+        const error = reason === 'rate_limit' ? protection(429, receivedAt + 60000) : protection(502);
         error.message = {rate_limit:'上游解析服务暂时限流，请稍后重试',auth:'上游凭证验证失败，请联系站长',balance:'上游账户暂不可用，请联系站长'}[reason];
         throw Object.assign(error, { reason, http, code });
       }
@@ -2395,7 +2408,7 @@ async function holdSuccess(db, key, limit) {
       ON CONFLICT(k) DO UPDATE SET n=n+1
       WHERE n+(SELECT n FROM rate_counter WHERE k=?) < ? RETURNING n
     `).bind(hold,key,limit,key,limit).first());
-    if (!row) return protectionResponse(Object.assign(protection(429,60), {message:'本站今日成功次数已用完或已预留，请稍后重试'}));
+    if (!row) return protectionResponse(Object.assign(protection(429), {message:'本站今日成功次数已用完或已预留，请稍后重试'}));
     return null;
   } catch { return protectionResponse(protection()); }
 }
@@ -2407,18 +2420,21 @@ async function releaseSuccess(db,key) {
   } catch { /* Keep the slot on uncertain completion. */ }
 }
 
-async function withSuccessSlot(db,key,limit,parse) {
+async function withSuccessSlot(db,key,limit,parse,cooldownUntil = 0) {
   const denied = await holdSuccess(db,key,limit);
   if (denied) return denied;
+  let failure;
   let uncertain = false;
   try {
     const result = await parse();
     uncertain = result instanceof Response && result.status === 503;
     return result;
   } catch (error) {
-    if (error.protectedStatus) return protectionResponse(error);
-    throw error;
+    if (!error.protectedStatus) throw error;
+    failure = error;
   } finally {
     if (!uncertain) await releaseSuccess(db,key);
   }
+  // The release itself can take time. Only form Retry-After once it has settled.
+  return protectionResponse(failure, cooldownUntil);
 }
