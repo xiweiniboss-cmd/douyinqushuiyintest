@@ -17,7 +17,7 @@ test('missing shared D1 closes the paid route and releases its local success slo
     headers:{'CF-Connecting-IP':'192.0.2.10','Idempotency-Key':'offline-test'}
   });
   const env = {PARSE_DB:sqliteD1(), TURNSTILE_DISABLED:'1', REDFOX_API_KEY:'mock',
-    REDFOX_NETWORK_SECRET:'simulation'};
+    REDFOX_SHARED_BUDGET:'1', REDFOX_NETWORK_SECRET:'simulation'};
   const response = await worker.fetch(request,env,{waitUntil(){}});
   assert.equal(response.status,503);
   assert.match((await response.json()).error,/共享上游保护/);

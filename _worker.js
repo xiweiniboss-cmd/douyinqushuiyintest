@@ -2341,10 +2341,41 @@ function redfoxClient(request, env, site, input) {
     }
   };
 
+  function checkUpstream(http, payload, receivedAt) {
+    const code = /^\d{1,6}$/.test(String(payload?.code)) ? Number(payload.code) : null;
+    const message = String(payload?.msg || payload?.message || '');
+    let reason;
+    if (http === 429 || code === 429 || /限流|too many requests/i.test(message)) reason = 'rate_limit';
+    else if ([401,403].includes(http) || [401,403,4001,3106,3107].includes(code)) reason = 'auth';
+    else if (http === 402 || code === 402 || /余额不足|欠费|insufficient|balance/i.test(message)) reason = 'balance';
+    if (reason) {
+      const error = reason === 'rate_limit' ? protection(429, receivedAt + 60000) : protection(502);
+      error.message = {rate_limit:'上游解析服务暂时限流，请稍后重试',auth:'上游凭证验证失败，请联系站长',balance:'上游账户暂不可用，请联系站长'}[reason];
+      throw Object.assign(error, { reason, http, code });
+    }
+  }
+
   async function attemptFetch(url, init = {}) {
     const path = new URL(url).pathname;
     if (new URL(url).origin !== 'https://redfox.hk') throw protection();
-    if (init.signal?.aborted) throw protection(502);
+    if (init.signal?.aborted) throw Object.assign(protection(502), { message: '上游解析请求已超时，请重试' });
+    // Shared spending limits are opt-in. Existing bindings alone must never
+    // block a site when the ledger is closed or lacks a daily allocation.
+    if (env.REDFOX_SHARED_BUDGET !== '1') {
+      const candidate = path + '\n' + (init.body || '');
+      if (seen.has(candidate)) throw new Error('重复候选链接');
+      seen.add(candidate);
+      try {
+        const response = await fetch(url, { ...init, redirect: 'manual' });
+        const receivedAt = Date.now();
+        const payload = await response.clone().json().catch(() => null);
+        checkUpstream(response.status, payload, receivedAt);
+        return response;
+      } catch (error) {
+        if (error.protectedStatus) throw error;
+        throw Object.assign(protection(502), { message: '上游解析服务暂不可用，请稍后重试' });
+      }
+    }
     let day, requestId, attempt, receipt;
     const db = env.REDFOX_BUDGET_DB;
     try {
@@ -2448,17 +2479,7 @@ function redfoxClient(request, env, site, input) {
         if (required) await stopOnUncertainty(db);
         throw protection();
       }
-      const code = /^\d{1,6}$/.test(String(payload?.code)) ? Number(payload.code) : null;
-      const message = String(payload?.msg || payload?.message || '');
-      let reason;
-      if (http === 429 || code === 429 || /限流|too many requests/i.test(message)) reason = 'rate_limit';
-      else if ([401,403].includes(http) || [401,403,4001,3106,3107].includes(code)) reason = 'auth';
-      else if (http === 402 || code === 402 || /余额不足|欠费|insufficient|balance/i.test(message)) reason = 'balance';
-      if (reason) {
-        const error = reason === 'rate_limit' ? protection(429, receivedAt + 60000) : protection(502);
-        error.message = {rate_limit:'上游解析服务暂时限流，请稍后重试',auth:'上游凭证验证失败，请联系站长',balance:'上游账户暂不可用，请联系站长'}[reason];
-        throw Object.assign(error, { reason, http, code });
-      }
+      checkUpstream(http, payload, receivedAt);
       return response;
     } catch (e) { throw e.protectedStatus ? e : protection(502); }
   }
@@ -2477,7 +2498,7 @@ async function holdSuccess(db, key, limit) {
     `).bind(hold,key,limit,key,limit).first());
     if (!row) return protectionResponse(Object.assign(protection(429), {message:'本站今日成功次数已用完或已预留，请稍后重试'}));
     return null;
-  } catch { return protectionResponse(protection()); }
+  } catch { return protectionResponse(Object.assign(protection(), {message:'本站次数查询暂不可用，请稍后重试'})); }
 }
 
 async function releaseSuccess(db,key) {
