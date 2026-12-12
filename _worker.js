@@ -2269,12 +2269,11 @@ async function budgetDeadline(operation) {
 // unrepresentable or malformed receipts require reconciliation with the fuse off.
 function receiptUnits(source, scale) {
   if (!source || source.length > 256 || !Number.isSafeInteger(scale) || scale <= 0) return null;
-  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(source);
+  const match = /^(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(source);
   if (!match) return null;
-  const [, sign, integer, fraction = '', exponent = '0'] = match;
+  const [, integer, fraction = '', exponent = '0'] = match;
   const coefficient = BigInt(integer + fraction) * BigInt(scale);
   if (coefficient === 0n) return 0;
-  if (sign) return null;
   const digits = coefficient.toString();
   const decimalPoint = digits.length + Number(exponent) - fraction.length;
   if (decimalPoint <= 0) return 1;
@@ -2282,6 +2281,49 @@ function receiptUnits(source, scale) {
   const whole = digits.slice(0,decimalPoint).padEnd(decimalPoint,'0');
   const units = Number(whole) + Number(/[1-9]/.test(digits.slice(decimalPoint)));
   return Number.isSafeInteger(units) ? units : null;
+}
+
+// JSON.parse has validated the document but discarded duplicate members and
+// rounded numbers. Walk the original text for exactly one top-level billing key.
+// Skip entire strings (including escaped quotes) at every depth.
+function readCharge(body, payload, field, scale) {
+  if (!payload || Array.isArray(payload) || !Object.hasOwn(payload, field) ||
+      typeof payload[field] !== 'number') return null;
+  let depth = 0, source;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === '{' || ch === '[') depth++;
+    else if (ch === '}' || ch === ']') depth--;
+    else if (ch === '"') {
+      const start = i;
+      while (++i < body.length && body[i] !== '"') {
+        if (body[i] === '\\') i++;
+      }
+      if (depth !== 1) continue;
+      let j = i + 1;
+      while (/\s/.test(body[j])) j++;
+      if (body[j] !== ':' || JSON.parse(body.slice(start, i + 1)) !== field) continue;
+      if (source !== undefined) return null;
+      j++;
+      while (/\s/.test(body[j])) j++;
+      const begin = j;
+      while (j < body.length && /[0-9.eE+-]/.test(body[j])) j++;
+      source = body.slice(begin, j);
+    }
+  }
+  return receiptUnits(source, scale);
+}
+
+async function stopOnUncertainty(db) {
+  try {
+    const row = await budgetDeadline(db.prepare(
+      'UPDATE rf_control SET enabled=0 WHERE id=1 RETURNING enabled'
+    ).first());
+    if (row?.enabled !== 0) throw protection();
+  } catch {
+    console.error('RedFox: shared fuse write unconfirmed, reconcile outstanding permits');
+    throw protection();
+  }
 }
 
 function redfoxClient(request, env, site, input) {
@@ -2299,13 +2341,15 @@ function redfoxClient(request, env, site, input) {
     }
   };
 
-  async function attemptFetch(url, init) {
+  async function attemptFetch(url, init = {}) {
     const path = new URL(url).pathname;
     if (new URL(url).origin !== 'https://redfox.hk') throw protection();
+    if (init.signal?.aborted) throw protection(502);
     let day, requestId, attempt, receipt;
+    const db = env.REDFOX_BUDGET_DB;
     try {
       const secret = env.REDFOX_NETWORK_SECRET;
-      if (!secret || !env.REDFOX_BUDGET_DB) throw protection();
+      if (!secret || !db) throw protection();
       const enc = new TextEncoder();
       const key = await crypto.subtle.importKey('raw', enc.encode(secret), {name:'HMAC',hash:'SHA-256'}, false, ['sign']);
       async function digest(value) {
@@ -2323,12 +2367,14 @@ function redfoxClient(request, env, site, input) {
       const now = Date.now(), local = now + 28800000;
       day = new Date(local).toISOString().slice(0,10);
       const resetAt = now + 86400000 - (local % 86400000);
-      const db = env.REDFOX_BUDGET_DB;
       // One SQLite write arbitrates both caps, request ownership and candidate uniqueness.
       const row = await budgetDeadline(db.prepare(`
         INSERT INTO rf_attempt(request_id,owner,ordinal,candidate,day,network,site,path,estimated)
         SELECT ?,?,?,?,?,?,?,p.path,p.points FROM rf_day d JOIN rf_price p ON p.path=?
         WHERE d.day=? AND d.enabled=1 AND EXISTS (SELECT 1 FROM rf_control WHERE id=1 AND enabled=1)
+          AND (p.points > 0 OR p.path='/story/web/points/api-key/balance')
+          AND (p.receipt_field IS NULL OR (length(trim(p.receipt_field)) > 0
+               AND p.receipt_scale <= 9007199254740991))
           AND (SELECT COUNT(*) FROM rf_attempt WHERE day=d.day AND network=?) < d.network_limit
           AND (SELECT COALESCE(SUM(MAX(estimated,COALESCE(actual,0))),0) FROM rf_attempt WHERE day=d.day)
               + p.points <= MIN(d.daily_points,d.opening_points-d.reserve)
@@ -2339,48 +2385,69 @@ function redfoxClient(request, env, site, input) {
       `).bind(requestId,owner,ordinal,candidate,day,network,site,path,day,network,ordinal,requestId,owner).first());
       if (!row) {
         const previous = await budgetDeadline(db.prepare('SELECT owner FROM rf_attempt WHERE request_id=? AND ordinal=0').bind(requestId).first());
-        throw previous && previous.owner !== owner ? protection(409) : protection(429, resetAt);
+        if (previous && previous.owner !== owner) throw protection(409);
+        // The production partial unique index rejects overlapping permits at
+        // INSERT. This read only selects Retry-After and never authorizes a send.
+        const busy = await budgetDeadline(db.prepare(
+          'SELECT 1 AS pending FROM rf_attempt WHERE upstream_http IS NULL AND actual IS NULL LIMIT 1'
+        ).first());
+        throw protection(429, busy ? Date.now() + 60000 : resetAt);
       }
       receipt = row;
       attempt = ordinal++;
-      if (new Date(Date.now()+28800000).toISOString().slice(0,10) !== day) throw protection(429, resetAt);
+      const expired = new Date(Date.now()+28800000).toISOString().slice(0,10) !== day;
+      if (expired || init.signal?.aborted) {
+        // This owner knows fetch never started. Preserve legacy estimate-only
+        // accounting across midnight, without leaving a pending dispatch lock.
+        const cancel = expired && receipt.field == null
+          ? 'UPDATE rf_attempt SET actual=0'
+          : 'DELETE FROM rf_attempt';
+        await budgetDeadline(db.prepare(
+          cancel + ' WHERE request_id=? AND ordinal=? AND owner=? ' +
+          'AND upstream_http IS NULL AND actual IS NULL RETURNING ordinal'
+        ).bind(requestId,attempt,owner).first());
+        throw expired ? protection(429, resetAt) : protection(502);
+      }
     } catch (error) {
       if (error.protectedStatus || error.message === '重复候选链接') throw error;
       throw protection();
     }
     // Ambiguous sends are never refunded or dispatched again by this owner.
     try {
-      const response = await fetch(url, { ...init, redirect:'manual' });
-      const receivedAt = Date.now();
+      let response, body, receivedAt;
+      const required = receipt.field != null;
+      try {
+        response = await fetch(url, { ...init, redirect:'manual' });
+        receivedAt = Date.now();
+        body = await response.clone().text();
+      } catch {
+        if (required) await stopOnUncertainty(db);
+        throw protection(502);
+      }
       const http = response.status;
-      const body = await response.clone().text();
-      let payload;
-      const numberTokens = new WeakMap();
+      let payload, actual = null;
       try {
-        payload = receipt.field ? JSON.parse(body, function(key, value, context) {
-          if (key === receipt.field && typeof value === 'number') numberTokens.set(this, context?.source);
-          return value;
-        }) : JSON.parse(body);
-      } catch { /* Some terminal HTTP responses are HTML. */ }
-      const hasReceipt = receipt.field && payload != null && Object.hasOwn(payload, receipt.field);
-      const actual = hasReceipt ? receiptUnits(numberTokens.get(payload),receipt.scale) : null;
-      // Confirm only observed responses. A lost response keeps its full estimate.
+        payload = JSON.parse(body);
+        if (required) actual = readCharge(body, payload, receipt.field, receipt.scale);
+      } catch { /* A required receipt remains unknown, including HTML and truncated JSON. */ }
       try {
-        const db = env.REDFOX_BUDGET_DB;
         const confirmation = db.prepare(
-          'UPDATE rf_attempt SET upstream_http=?, actual=? WHERE request_id=? AND ordinal=? AND owner=? RETURNING ordinal'
+          'UPDATE rf_attempt SET upstream_http=?, actual=? WHERE request_id=? AND ordinal=? AND owner=? ' +
+          'AND upstream_http IS NULL AND actual IS NULL RETURNING ordinal'
         ).bind(http,actual,requestId,attempt,owner);
-        if (hasReceipt && actual === null) {
-          // No honest numeric actual can be stored. Preserve the estimate and stop
-          // all sites in the same transaction as the observed response is recorded.
-          const [recorded] = await budgetDeadline(db.batch([
-            confirmation, db.prepare('UPDATE rf_control SET enabled=0 WHERE id=1')
+        if (required && actual === null) {
+          const [recorded, stopped] = await budgetDeadline(db.batch([
+            confirmation, db.prepare('UPDATE rf_control SET enabled=0 WHERE id=1 RETURNING enabled')
           ]));
-          if (!recorded.results?.length) throw protection();
+          if (!recorded.results?.length || stopped.results?.[0]?.enabled !== 0) throw protection();
         } else if (!await budgetDeadline(confirmation.first())) {
           throw protection();
         }
-      } catch { throw protection(); }
+      } catch {
+        // Confirmation may have committed. Never replay it or refund the permit.
+        if (required) await stopOnUncertainty(db);
+        throw protection();
+      }
       const code = /^\d{1,6}$/.test(String(payload?.code)) ? Number(payload.code) : null;
       const message = String(payload?.msg || payload?.message || '');
       let reason;
