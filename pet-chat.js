@@ -287,7 +287,7 @@
             chatTsTip.textContent = '发送前请完成人机验证';
             tsWid = window.turnstile.render(chatTsBox, {
               sitekey: key,
-              theme: 'light',
+              theme: document.documentElement.dataset.skin === 'paper' ? 'light' : 'dark',
               language: 'zh-cn',
               callback: function (t) {
                 tsToken = t || '';

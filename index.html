@@ -80,6 +80,8 @@ function jxParseHeaders(h) {
   return h;
 }
 </script>
+<link rel="stylesheet" href="/skins.css">
+<script src="/skins.js"></script>
 </head>
 <body>
 <div class="jx-wrap">
@@ -194,6 +196,15 @@ function jxParseHeaders(h) {
 
   <footer>解析仅供个人学习交流<br>请勿传播他人原创作品<br><a href="javascript:void(0)" id="diagLink">网络诊断</a><br><span class="jx-privacy">为防滥用，本站会记录解析链接、IP、归属地和设备标识与特征，保留 30 天。</span><br><button type="button" id="rightsComplaint">版权投诉</button>
     <details><summary>隐私说明</summary><p>服务器使用设备 ID 和根据浏览器及屏幕特征生成的指纹来限制滥用。清空历史仅删除本浏览器保存的解析历史。如需查询或申请删除服务器记录，请点击右下角可露希尔桌宠发起在线反馈并告知站点、解析时间。</p></details></footer>
+  <fieldset id="skins">
+    <legend>切换显示皮肤</legend>
+    <div class="skin-options">
+      <label><input type="radio" name="skin" value="closure"><span>可露希尔</span></label>
+      <label><input type="radio" name="skin" value="dark"><span>深色</span></label>
+      <label><input type="radio" name="skin" value="paper"><span>浅色</span></label>
+    </div>
+    <a class="skin-credit" href="https://prts.wiki/w/可露希尔" target="_blank" rel="noopener noreferrer">《明日方舟》可露希尔 · 画师 Liyu黎 ↗</a>
+  </fieldset>
 </div>
 
 <script>
@@ -617,7 +628,7 @@ var deviceId = (function(){
                 box.style.display = '';
                 try {
                   wid = turnstile.render(box, {
-                    sitekey: k, theme: 'light', language: 'zh-cn',
+                    sitekey: k, theme: document.documentElement.dataset.skin === 'paper' ? 'light' : 'dark', language: 'zh-cn',
                     callback: function(t){ flush(true, t); },
                     'error-callback': function(){ flush(false, new Error('人机验证出错，请再点一次')); return true; },
                     'expired-callback': function(){ try { turnstile.reset(wid); } catch (e) {} }
