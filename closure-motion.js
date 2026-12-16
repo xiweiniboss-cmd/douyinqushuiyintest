@@ -1,0 +1,287 @@
+// Live illustration. Keep the original CSS artwork until the first frame is ready.
+(() => {
+  'use strict';
+  const root=document.documentElement;
+  const host=document.querySelector('.jx-hero') || document.querySelector('.wrap,.page');
+  const panel=document.querySelector('#skins');
+  if (!host || !panel || !window.ResizeObserver || !window.IntersectionObserver) return;
+  const legacy=!host.matches('.jx-hero');
+  const key='jx-motion-v1';
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  let selected;
+  try { selected=localStorage.getItem(key); } catch {}
+  const preferred=()=>['0','1','2'].includes(selected)?Number(selected):(reduce.matches?0:1);
+  const make=(tag,id,parent)=>{
+    const el=document.createElement(tag);
+    el.id=id;parent.append(el);
+    return el;
+  };
+  const group=make('div','cl-motion-controls',panel);
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label','人物动效');
+  const stage=make('div','cl-motion-stage',host);
+  stage.setAttribute('aria-hidden','true');
+  const actor=make('canvas','cl-motion-actor',stage);
+  const canvas=make('canvas','cl-motion-light',stage);
+  const ctx=canvas.getContext('2d');
+  const dialog=make('dialog','cl-motion-detail',document.body);
+  dialog.setAttribute('aria-label','可露希尔动态特写');
+  const close=make('button','cl-motion-return',dialog);
+  close.type='button';close.textContent='返回';
+  close.onclick=()=>dialog.close();
+  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+  dialog.addEventListener('close',()=>{
+    stage.prepend(actor);
+    sizeDirty=true;sync();
+  });
+  const buttons=['静止','自然','灵动','特写'].map((label,i)=>{
+    const b=make('button','cl-motion-'+i,group);
+    b.textContent=label;b.type='button';
+    b.onclick=()=>{
+      if(i===3){
+        dialog.prepend(actor);dialog.showModal();
+        sizeDirty=true;sync();return;
+      }
+      selected=String(i);
+      try{localStorage.setItem(key,selected)}catch{}
+      sync();
+    };
+    return b;
+  });
+  let render,loading=false,failed=false,visible=false,sizeDirty=true;
+  let mode=preferred(),prev=0,time=0,width,height,size,cx,cy,id;
+  let view;
+  function resize(){
+    const phone=matchMedia(legacy?'(max-width:840px)':'(max-width:959px)').matches;
+    const ratio=Math.min(devicePixelRatio,1.6);
+    width=stage.clientWidth;height=stage.clientHeight;
+    size=legacy?(phone?600:Math.min(width*.95,1050)):(phone?590:Math.min(width*.93,1060));
+    cx=width/2+(phone?width*.25:legacy?Math.min(width*.21,250):Math.min(.19*width,240));
+    cy=height/2;
+    canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const portrait=matchMedia('(max-width:600px)').matches;
+    view=dialog.open?(portrait?[257,-35,357,540]:[162,4,490,392]):[-220,-380,1280,1280];
+    const w=dialog.open?(portrait?714:1080):Math.min(1400,Math.round(size*ratio*1.14));
+    const h=Math.round(w*view[3]/view[2]);
+    if(actor.width!==w||actor.height!==h){actor.width=w;actor.height=h;}
+    sizeDirty=false;
+  }
+  function failedLoad(){
+    failed=true;stage.classList.remove('cl-live');
+    cancelAnimationFrame(id);
+    if(dialog.open)dialog.close();
+    group.hidden=true;
+  }
+  async function init(){
+    loading=true;
+    try{
+      render=await renderer(actor);
+      if(!render)throw Error('No renderer');
+      actor.addEventListener('webglcontextlost',failedLoad);
+      sync();
+    }catch{failedLoad()}
+  }
+  function sync(){
+    cancelAnimationFrame(id);
+    const active=root.dataset.skin==='closure';
+    if(!active&&dialog.open)dialog.close();
+    mode=preferred();
+    buttons.slice(0,3).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===mode)));
+    if(!active||failed||!mode||dialog.open)stage.classList.remove('cl-live');
+    if(!active||failed||document.hidden||!(dialog.open||(visible&&mode)))return;
+    if(!render){if(!loading)init();return;}
+    prev=performance.now()-35;frame(performance.now());
+  }
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(stage);
+  new ResizeObserver(()=>{sizeDirty=true;sync()}).observe(stage);
+  new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-skin']});
+  document.addEventListener('visibilitychange',sync);
+  window.addEventListener('resize',()=>{sizeDirty=true;sync()});
+  window.addEventListener('storage',e=>{if(e.key===key){selected=e.newValue;sync()}});
+  reduce.addEventListener('change',sync);
+  const TAU = Math.PI*2;
+  const colors=['#64ffef','#ff6574','#b19aff','#fff6df'];
+  const rand=(n)=> Math.abs((Math.sin(n*157.34+19)*9317.33)%1);
+  const motes=Array.from({length:108},(_,i)=>({
+    x:(rand(i)-.49)*.9, y:rand(i+101), v:.026+rand(i+85)*.065,
+    r:rand(i+12)*1.6+.5,c:colors[i%4],s:rand(i+124)*TAU
+  }));
+  function halo(x,y,r,color,strength){
+    let g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,color);g.addColorStop(1,color+'00');
+    ctx.globalAlpha=strength;ctx.fillStyle=g;
+    ctx.fillRect(x-r,y-r,2*r,2*r);
+  }
+  function frame(now) {
+    if(mode)id=requestAnimationFrame(frame);
+    if(now-prev<32)return;
+    time+=Math.min(120,now-prev)/1000;prev=now;
+    if(sizeDirty)resize();
+    render(time,mode,view);
+    if(dialog.open)return;
+    stage.classList.add('cl-live');
+    const t=time*(mode===2?1.55:1), gain=mode===2?1:.62;
+    const pulse=.5+.5*Math.sin(t*1.8);
+    ctx.clearRect(0,0,width,height);
+    ctx.save();
+    ctx.translate(cx,cy);ctx.scale(size/1000,size/1000);
+    ctx.globalCompositeOperation='lighter';
+    // Light in the sky and instrument markings, independent of the page artwork.
+    halo(-6,-216,145,'#ff4259',(.14+.34*pulse)*gain);
+    halo(214,-176,115,'#4372ff',(.32-.2*pulse)*gain);
+    ctx.save();ctx.translate(-6,-95);
+    for (const [radius,rate,color] of [[132,.33,'#ff9a90'],[145,-.31,'#66f8ff'],[175,.105,'#af9bff']]){
+      for(let k=0;k<64;k++){
+        const a=Math.PI+((k/64+t*rate*.12)%1+1)%1*Math.PI;
+        const length=k%16===0?.33:k%8===0?.07:.009;
+        const fade=Math.min(1,(a-Math.PI)*3,(TAU-a)*3);
+        ctx.globalAlpha=gain*fade*(k%8===0?.95:.55);
+        ctx.strokeStyle=color;ctx.lineWidth=k%8===0?2.4:1.3;
+        ctx.beginPath();ctx.arc(0,0,radius,a,Math.min(TAU,a+length));ctx.stroke();
+        if(k%16===0)halo(Math.cos(a)*radius,Math.sin(a)*radius,9,color,.95*gain*fade);
+      }
+    }
+    ctx.restore();
+    for (const sign of [-1,1]){
+      const u=(t*.54+(sign+1)*.18)%1;
+      const x=sign*(128+u*285);
+      const beam=ctx.createLinearGradient(x-sign*135,0,x,0);
+      beam.addColorStop(0,'#ff335500');beam.addColorStop(1,'#ffb09a');
+      ctx.fillStyle=beam;ctx.globalAlpha=Math.sin(u*Math.PI)*gain;
+      ctx.fillRect(x,-38,-sign*119,2.5);
+      halo(x,-37,18,'#ff404a',Math.sin(u*Math.PI)*gain);
+      halo(x,-37,4,'#fff4e4',Math.sin(u*Math.PI)*gain);
+      const scan=(t*.22+sign*.13+1)%1;
+      const sy=scan*460-220;
+      ctx.globalAlpha=gain*.45*Math.sin(scan*Math.PI);
+      ctx.fillStyle='#63ecea';
+      for(let j=0;j<16;j++){
+        ctx.fillRect(sign*(170+13*j),sy+Math.sin(j*.6)*6,sign*(j%5?5:10),j%5?1:2);
+      }
+    }
+    for(const [i,m] of motes.entries()){
+      if(mode===1&&i%2)continue;
+      let u=(m.y+t*m.v)%1, y=310-u*630;
+      let x=m.x*1000+13*Math.sin(u*7+m.s);
+      if(x< -275||Math.abs(x)<130&&y>-166) continue;
+      const a=Math.sin(u*Math.PI)*(.55+.4*Math.sin(t*2+m.s))*gain;
+      halo(x,y,m.r*6,m.c,a*.62);
+      ctx.fillStyle=m.c;ctx.globalAlpha=a;ctx.fillRect(x,y,m.r*1.5,m.r*2.5);
+    }
+    ctx.restore();
+  }
+  sync();
+  async function renderer(canvas){
+ const gl=canvas.getContext('webgl',{alpha:true,antialias:false,preserveDrawingBuffer:false});
+ if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<2392)return;
+ const prog=gl.createProgram();
+ function shader(type,code){
+  let s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+  gl.attachShader(prog,s)
+ }
+ shader(gl.VERTEX_SHADER,`
+ precision highp float;
+ attribute vec2 p;
+ uniform vec4 view;
+ uniform float phase, strength, front;
+ varying vec2 uv;
+ vec2 rot(vec2 d,float a){float c=cos(a),s=sin(a);return vec2(d.x*c-d.y*s,d.x*s+d.y*c)-d;}
+ float ease(float l,float r,float v){return smoothstep(l,r,v);}
+ void main(){
+   float x=p.x,y=p.y;
+   vec2 pos=p;
+   uv=(p+vec2(220.,380.))/1280.;
+   if(front>0.5){
+    float a=phase;
+    float lift=sin(2.*a-.85);
+    float breath=sin(2.*a-.45)+.24*sin(4.*a+.2);
+    float greet=pow(.5+.5*cos(2.*a-2.35),4.);
+    float upper=1.-ease(225.,360.,y);
+    float head=ease(340.,419.,x)*(1.-ease(493.,515.,x))*(1.-ease(178.,226.,y));
+    float hand=ease(501.,519.,x)*(1.-ease(548.,562.,x))*(1.-ease(192.,254.,y));
+    float tail=(1.-ease(330.,426.,x))*(1.-ease(125.,183.,y))*ease(283.,317.,x);
+    float strand=(1.-ease(43.,110.,y))*ease(370.,404.,x);
+    float scarfL=1.-ease(68.,333.,x);
+    float scarfR=ease(548.,677.,x)*(1.-ease(169.,263.,y));
+    float sleeve=(1.-ease(242.,351.,x))*ease(146.,207.,y);
+    float kick=(1.-ease(371.,424.,x))*ease(341.,380.,y)*(1.-ease(411.,438.,y));
+    float boot=ease(433.,513.,y);
+    vec2 drift=vec2(4.5*sin(a+.6)+1.6*sin(3.*a),-7.3*lift-1.6*sin(3.*a+.34));
+    vec2 delta=drift;
+    // Spine, rib cage, neck
+    delta+=rot(p-vec2(433.,335.),.025*sin(a-.65)+.014*sin(2.*a+.45))*upper;
+    delta.y-=upper*(2.15*breath+2.3*greet);
+    delta+=vec2(x-436.,y-302.)*vec2(.020,.012)*breath*ease(326.,401.,x)*(1.-ease(462.,512.,x))*ease(182.,233.,y)*(1.-ease(260.,345.,y));
+    float tilt=.049*sin(a-.4)-.097*greet+.015*sin(4.*a-.7);
+    delta+=head*(rot(p-vec2(451.,198.),tilt)+vec2(0.,1.65*cos(4.*a)*greet));
+    // Peace sign: forearm follows the shoulder, then the wrist catches up
+    float flick=sin(12.*a-1.0);
+    delta+=hand*(rot(p-vec2(523.,247.),.04*sin(2.*a)+greet*(.092+.055*sin(12.*a-.35)))+vec2(0.,-5.5*greet));
+    delta+=hand*(1.-ease(183.,216.,y))*rot(p-vec2(524.,194.),.052*sin(3.*a)+greet*(.218*flick-.032));
+    // Hair, ribbons, loose jacket and extended arm
+    delta+=tail*vec2(6.*sin(2.*a+1.6+x*.023),12.*sin(3.*a+x*.024)+4.*sin(5.*a+x*.015));
+    delta+=strand*vec2(9.*sin(3.*a+y*.029),3.*sin(4.*a));
+    delta+=scarfL*vec2(5.*sin(2.*a+x*.019),18.*sin(2.*a+x*.018)+6.*sin(4.*a+x*.021));
+    delta+=scarfR*vec2(4.*sin(3.*a-x*.021),21.*sin(2.*a-x*.018+.35)+6.*sin(5.*a-x*.02));
+    delta+=sleeve*vec2(-2.*sin(2.*a+.5),5.7*sin(2.*a+.1));
+    delta+=ease(462.,554.,x)*ease(222.,297.,y)*(1.-ease(311.,345.,y))*vec2(5.*sin(2.*a+y*.018),3.*sin(3.*a));
+    delta+=kick*rot(p-vec2(427.,424.),.16*sin(2.*a-1.5)+.046*sin(3.*a));
+    delta+=boot*rot(p-vec2(444.,429.),.105*sin(2.*a-.1)+.040*sin(a));
+    pos+=strength*delta;
+   }
+   gl_Position=vec4(((pos-view.xy)/view.zw-.5)*vec2(2.,-2.),0.,1.);
+ }`);
+ shader(gl.FRAGMENT_SHADER,`
+ precision highp float;
+ varying vec2 uv;
+ uniform sampler2D img;
+ uniform float blink;
+ void main(){
+   vec4 col=texture2D(img,uv);
+   if(blink>0. && abs(uv.x-.5248)<.0098 && abs(uv.y-.427)<.0068){
+     vec4 shut=texture2D(img,uv-vec2(0.,950./2392.));
+     col=mix(col,shut,blink);
+   }
+   gl_FragColor=col;
+ }`);
+ gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+ gl.useProgram(prog);
+ const loc=x=>gl.getUniformLocation(prog,x),set=(x,v)=>gl.uniform1f(loc(x),v);
+ const p=gl.getAttribLocation(prog,'p');
+ gl.enableVertexAttribArray(p);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ function part(im,left,top,w,h,n,m){
+  const xy=[],tri=[];
+  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+   xy.push(left+w*i/n,top+h*j/m);
+   if(i<n&&j<m){let k=j*(n+1)+i;tri.push(k,k+1,k+n+1,k+n+1,k+1,k+n+2)}
+  }
+  let v=gl.createBuffer(),f=gl.createBuffer(),tex=gl.createTexture();
+  gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(xy),gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,f);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(tri),gl.STATIC_DRAW);
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  for(let k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
+  return ()=>{gl.bindTexture(gl.TEXTURE_2D,tex);gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,f);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_SHORT,0)}
+ }
+ const [bg,fg]=await Promise.all(['/closure-plate.webp','/closure-actor.webp'].map(async url=>{
+  const im=new Image(); im.src=url; await im.decode();return im;
+ }));
+ const plate=part(bg,-220,-380,1280,1280,1,1),actor=part(fg,0,0,720,560,240,187);
+ return (t,level=1,view=[-220,-380,1280,1280])=>{
+  gl.viewport(0,0,canvas.width,canvas.height);
+
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform4fv(loc('view'),view);set('phase',Math.PI*.25*(t%8));set('strength',[0,1,1.42][level]);
+  set('front',0);set('blink',0);plate();
+  const d=Math.min(...[1.45,4.04,4.36,6.97].map(at=>Math.abs(t%8-at)));
+  let b=Math.min(1,Math.max(0,(.127-d)/.086));
+  set('front',1);set('blink',level?b*b*(3-2*b):0);actor()
+ };
+  }
+})();

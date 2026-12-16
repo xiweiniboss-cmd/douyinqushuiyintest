@@ -164,7 +164,8 @@
 }
 [data-skin="closure"] .jx-work :is(#parseBtn,#btnParse):hover:enabled { filter: brightness(1.12); }
 [data-skin="closure"] .jx-step-t { font: 400 18px/24px CLSR,var(--jx-font); }
-[data-skin="closure"] .jx-hero::before {
+[data-skin="closure"] .jx-hero::before,
+[data-skin="closure"] .jx-hero > #cl-motion-stage {
   content: "";
   z-index: -1;
   pointer-events: none;
@@ -195,7 +196,8 @@
 }
 @media (max-width: 959px) {
   [data-skin="closure"] .jx-hero { gap: 20px; }
-  [data-skin="closure"] .jx-hero::before {
+  [data-skin="closure"] .jx-hero::before,
+[data-skin="closure"] .jx-hero > #cl-motion-stage {
     inset: -58px calc(50% - 50vw) auto;
     height: 342px;
     background-size: auto, 590px;
@@ -267,3 +269,93 @@
 [data-skin="closure"] .jx-sub { line-height: 1.6; }
 :root:not([data-skin="paper"]) :is(.jxh-note-warn,.jxh-msg) { color: var(--jx-warning); }
 :root:not([data-skin="paper"]) .jxh-acts .jxh-re { color: var(--jx-on-accent); background: var(--jx-primary); }
+
+/* The motion layer shares the original artwork's responsive placement and masks. */
+#cl-motion-stage {
+  overflow: hidden;
+  background: none !important;
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+#cl-motion-stage:not(.cl-live) { opacity: 0; }
+#cl-motion-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg,#09071d12 0 1px,transparent 1px 4px);
+}
+[data-skin="closure"] :is(.jx-hero,.wrap,.page):has(> #cl-motion-stage.cl-live)::before {
+  background: none !important;
+}
+#cl-motion-light { position: absolute; inset: 0; width: 100%; height: 100%; }
+#cl-motion-stage #cl-motion-actor {
+  position: absolute;
+  left: calc(50% + min(19vw,240px));
+  top: 50%;
+  transform: translate(-50%,-50%);
+  width: min(93vw,1060px);
+  height: auto;
+  max-width: none;
+}
+:is(.wrap,.page) > #cl-motion-stage #cl-motion-actor {
+  left: calc(50% + min(21vw,250px));
+  width: min(95vw,1050px);
+}
+@media(max-width:959px) {
+  .jx-hero > #cl-motion-stage #cl-motion-actor { left: 75%; width: 590px; }
+}
+@media(max-width:840px) {
+  :is(.wrap,.page) > #cl-motion-stage #cl-motion-actor { left: 75%; width: 600px; }
+}
+#cl-motion-controls {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: #0b0d1ce6;
+  border: 1px solid #59547a;
+  border-radius: 7px;
+}
+:root:not([data-skin="closure"]) :is(#cl-motion-controls,#cl-motion-stage),
+#cl-motion-controls[hidden] { display:none; }
+#cl-motion-controls button, #cl-motion-return {
+  cursor: pointer;
+  min-height: 40px;
+  padding: 0 clamp(8px,3vw,16px);
+  margin: 0;
+  width: auto;
+  font: 14px/1.4 system-ui,sans-serif;
+  background: #101427;
+  color: #dcd7f2;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+}
+#cl-motion-controls button[aria-pressed=true],#cl-motion-return {
+  background: #273747;
+  color: #7ffef3;
+  box-shadow: inset 0 0 0 1px #3d948d;
+}
+#cl-motion-controls button:hover,#cl-motion-return:hover { background: #393556; color: white; }
+#cl-motion-detail {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  background: #0b0d1c;
+  border: 1px solid #59547a;
+  border-radius: 10px;
+  overflow: hidden;
+}
+#cl-motion-detail::backdrop { background: #060515eb; }
+#cl-motion-detail #cl-motion-actor {
+  display: block;
+  width: min(92vw,110vh,1080px);
+  height: auto;
+  max-height: 90dvh;
+  object-fit: contain;
+}
+@media (max-width:600px) {
+  #cl-motion-detail #cl-motion-actor { width: min(92vw,58vh); }
+}
+#cl-motion-return { position:absolute; right:10px; top:10px; }
