@@ -16,14 +16,18 @@
     el.id=id;parent.append(el);
     return el;
   };
+  const canvas=document.createElement('canvas');
+  canvas.id='cl-motion-light';
+  let ctx;
+  try { ctx=canvas.getContext('2d'); } catch { return; }
+  if(!ctx)return;
   const group=make('div','cl-motion-controls',panel);
   group.setAttribute('role','group');
   group.setAttribute('aria-label','人物动效');
   const stage=make('div','cl-motion-stage',host);
   stage.setAttribute('aria-hidden','true');
   const actor=make('canvas','cl-motion-actor',stage);
-  const canvas=make('canvas','cl-motion-light',stage);
-  const ctx=canvas.getContext('2d');
+  stage.append(canvas);
   const dialog=make('dialog','cl-motion-detail',document.body);
   dialog.setAttribute('aria-label','可露希尔动态特写');
   const close=make('button','cl-motion-return',dialog);
@@ -31,6 +35,7 @@
   close.onclick=()=>dialog.close();
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
   dialog.addEventListener('close',()=>{
+    if(failed||dialog.open)return;
     stage.prepend(actor);
     sizeDirty=true;sync();
   });
@@ -38,8 +43,10 @@
     const b=make('button','cl-motion-'+i,group);
     b.textContent=label;b.type='button';
     b.onclick=()=>{
+      if(failed)return;
       if(i===3){
-        dialog.prepend(actor);dialog.showModal();
+        dialog.prepend(actor);
+        try { dialog.showModal(); } catch { failedLoad();return; }
         sizeDirty=true;sync();return;
       }
       selected=String(i);
@@ -68,28 +75,35 @@
     sizeDirty=false;
   }
   function failedLoad(){
+    if(failed)return;
     failed=true;stage.classList.remove('cl-live');
     cancelAnimationFrame(id);
-    if(dialog.open)dialog.close();
+    render=null;
     group.hidden=true;
+    if(dialog.open)dialog.close();
+    if(actor.parentNode!==stage)stage.prepend(actor);
   }
+  canvas.addEventListener('contextlost',failedLoad);
+  actor.addEventListener('webglcontextlost',failedLoad);
   async function init(){
     loading=true;
     try{
-      render=await renderer(actor);
-      if(!render)throw Error('No renderer');
-      actor.addEventListener('webglcontextlost',failedLoad);
+      const draw=await renderer(actor);
+      if(failed)return;
+      if(!draw)return failedLoad();
+      render=draw;
       sync();
     }catch{failedLoad()}
   }
   function sync(){
+    if(failed)return;
     cancelAnimationFrame(id);
     const active=root.dataset.skin==='closure';
     if(!active&&dialog.open)dialog.close();
     mode=preferred();
     buttons.slice(0,3).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===mode)));
-    if(!active||failed||!mode||dialog.open)stage.classList.remove('cl-live');
-    if(!active||failed||document.hidden||!(dialog.open||(visible&&mode)))return;
+    if(!active||!mode||dialog.open)stage.classList.remove('cl-live');
+    if(!active||document.hidden||!(dialog.open||(visible&&mode)))return;
     if(!render){if(!loading)init();return;}
     prev=performance.now()-35;frame(performance.now());
   }
@@ -114,13 +128,17 @@
     ctx.fillRect(x-r,y-r,2*r,2*r);
   }
   function frame(now) {
-    if(mode)id=requestAnimationFrame(frame);
-    if(now-prev<32)return;
+    if(failed)return;
+    try{
+      if(now-prev>=32)drawFrame(now);
+      if(mode&&!failed)id=requestAnimationFrame(frame);
+    }catch{failedLoad()}
+  }
+  function drawFrame(now){
     time+=Math.min(120,now-prev)/1000;prev=now;
     if(sizeDirty)resize();
     render(time,mode,view);
     if(dialog.open)return;
-    stage.classList.add('cl-live');
     const t=time*(mode===2?1.55:1), gain=mode===2?1:.62;
     const pulse=.5+.5*Math.sin(t*1.8);
     ctx.clearRect(0,0,width,height);
@@ -170,14 +188,21 @@
       ctx.fillStyle=m.c;ctx.globalAlpha=a;ctx.fillRect(x,y,m.r*1.5,m.r*2.5);
     }
     ctx.restore();
+    if(!failed)stage.classList.add('cl-live');
   }
   sync();
   async function renderer(canvas){
  const gl=canvas.getContext('webgl',{alpha:true,antialias:false,preserveDrawingBuffer:false});
  if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<2392)return;
+ function checkGL(){
+  if(failed||gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL unavailable');
+ }
  const prog=gl.createProgram();
+ if(!prog)return;
  function shader(type,code){
-  let s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);
+  const s=gl.createShader(type);
+  if(!s)throw Error('No shader');
+  gl.shaderSource(s,code);gl.compileShader(s);
   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
   gl.attachShader(prog,s)
  }
@@ -259,6 +284,7 @@
    if(i<n&&j<m){let k=j*(n+1)+i;tri.push(k,k+1,k+n+1,k+n+1,k+1,k+n+2)}
   }
   let v=gl.createBuffer(),f=gl.createBuffer(),tex=gl.createTexture();
+  if(!v||!f||!tex)throw Error('WebGL allocation failed');
   gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(xy),gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,f);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(tri),gl.STATIC_DRAW);
   gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -266,13 +292,17 @@
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   for(let k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
+  checkGL();
   return ()=>{gl.bindTexture(gl.TEXTURE_2D,tex);gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,f);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_SHORT,0)}
  }
+ checkGL();
  const [bg,fg]=await Promise.all(['/closure-plate.webp','/closure-actor.webp'].map(async url=>{
   const im=new Image(); im.src=url; await im.decode();return im;
  }));
+ checkGL();
  const plate=part(bg,-220,-380,1280,1280,1,1),actor=part(fg,0,0,720,560,240,187);
+ let firstDraw=true;
  return (t,level=1,view=[-220,-380,1280,1280])=>{
   gl.viewport(0,0,canvas.width,canvas.height);
 
@@ -281,7 +311,8 @@
   set('front',0);set('blink',0);plate();
   const d=Math.min(...[1.45,4.04,4.36,6.97].map(at=>Math.abs(t%8-at)));
   let b=Math.min(1,Math.max(0,(.127-d)/.086));
-  set('front',1);set('blink',level?b*b*(3-2*b):0);actor()
+  set('front',1);set('blink',level?b*b*(3-2*b):0);actor();
+  if(firstDraw){checkGL();firstDraw=false;}
  };
   }
 })();
