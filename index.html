@@ -97,6 +97,7 @@ function jxParseHeaders(h) {
     </div>
     <p class="jx-quota">本站今日剩余成功解析 <b id="quotaCount">-</b> 次</p>
   </header>
+  <small id="quotaNote" role="status"></small>
 
   <section class="jx-hero">
     <div class="jx-lead">
@@ -719,11 +720,14 @@ var deviceId = (function(){
     if (deviceId) apiUrl += '&deviceId=' + encodeURIComponent(deviceId);
     var headers = jxParseHeaders();
     if (tsToken) headers['X-Turnstile-Token'] = tsToken;
-    return fetch(apiUrl, { headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() } })
+    const attempt = quotaSync.begin();
+    return fetch(apiUrl, { signal: attempt.signal, headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() } })
       .then(function(r){ return r.text().then(function(t){
         var ct = r.headers.get('content-type') || '';
         if(!/json/i.test(ct)) throw new Error('服务异常（HTTP ' + r.status + '），请稍后重试');
-        return JSON.parse(t);
+        const data = JSON.parse(t);
+        attempt.received(r, typeof data?.ok === 'boolean');
+        return data;
       });})
       .then(function(data){
         loading.style.display = 'none';
@@ -737,7 +741,6 @@ var deviceId = (function(){
           var n = parseInt(el.textContent, 10);
           if (!isNaN(n)) el.textContent = n + 1;
         } catch(e){}
-        try { refreshQuota(); } catch(e){}
       })
       .catch(function(e){
         loading.style.display = 'none';
@@ -746,7 +749,7 @@ var deviceId = (function(){
         if(/did not match the expected pattern|Unexpected token/i.test(msg))
           msg = '服务暂时不可用，请稍后重试';
         showError('解析失败：' + msg);
-      }).finally(function(){ JxTsParse.remove(); });
+      }).finally(function(){ attempt.finish(); JxTsParse.remove(); });
     }, function(e){
       resetParseBtn();
       showError(String((e && e.message) || '人机验证未完成，请再点一次'));
@@ -755,14 +758,96 @@ var deviceId = (function(){
 })();
 
 // 查询当前网络的配额，与解析接口使用相同的服务端计数。
-function refreshQuota(){
-  var el = document.getElementById('quotaCount');
-  if (!el) return;
-  fetch('/api/parse-quota').then(function(r){ return r.json(); }).then(function(j){
-    el.textContent = j && j.ok && typeof j.remaining === 'number' ? j.remaining : '-';
-  }).catch(function(){ el.textContent = '-'; });
-}
-refreshQuota();
+const quotaSync = (() => {
+  const count = document.getElementById('quotaCount');
+  const note = document.getElementById('quotaNote');
+  const dayMs = 86400000, offset = 8 * 3600000;
+  const day = (now = Date.now()) => Math.floor((now + offset) / dayMs);
+  let quotaRefresh = 0, active, snapshot, lastAttempt, midnight;
+  let failed = false, settlementUnknown = false;
+
+  function render() {
+    const today = snapshot?.day === day();
+    count.textContent = today ? String(snapshot.remaining) : '-';
+    note.textContent = (today ? '' : '今日额度未知。') + (failed ? '额度可能未同步。' : '') +
+      (settlementUnknown ? '此前解析结算未确认，次数仅为快照。' : '');
+  }
+
+  function valid(data) {
+    if (data?.ok !== true) return false;
+    const { limit, used, remaining } = data;
+    return Number.isSafeInteger(limit) && limit > 0 &&
+      Number.isSafeInteger(used) && used >= 0 && used <= limit &&
+      Number.isSafeInteger(remaining) && remaining === limit - used;
+  }
+
+  async function refresh(afterParse = false) {
+    const now = Date.now(), today = day(now);
+    // 恢复事件可合并。解析结束或跨日必须越过之前发出的查询。
+    if (!afterParse && lastAttempt !== undefined && day(lastAttempt) === today) {
+      const age = now - lastAttempt;
+      // BFCache 可能暂停超时计时器，恢复时不再等待已过期的在途请求。
+      const windowMs = active || failed || settlementUnknown ? 30000 : 60000;
+      if (age >= 0 && age < windowMs) return;
+    }
+    const current = ++quotaRefresh;
+    lastAttempt = now;
+    active?.abort();
+    const controller = new AbortController();
+    active = controller;
+    const timer = setTimeout(() => controller.abort(), 12000);
+    render();
+    try {
+      const response = await fetch('/api/parse-quota', {
+        method: 'GET', cache: 'no-store', signal: controller.signal
+      });
+      const data = response.ok && await response.json();
+      if (current !== quotaRefresh || today !== day()) return;
+      failed = controller.signal.aborted || !valid(data);
+      if (!failed) snapshot = { day: today, remaining: data.remaining };
+    } catch {
+      if (current === quotaRefresh && today === day()) failed = true;
+    } finally {
+      clearTimeout(timer);
+      if (current === quotaRefresh) {
+        active = undefined;
+        render();
+        if (today !== day()) resume();
+      }
+    }
+  }
+
+  function resume() {
+    clearTimeout(midnight);
+    if (document.hidden) return;
+    midnight = setTimeout(resume, dayMs - (Date.now() + offset) % dayMs);
+    refresh();
+  }
+
+  // 仅在本地校验和人机验证通过后创建。读完响应体之前，结算结果仍未知。
+  function begin(controller = new AbortController()) {
+    const timer = setTimeout(() => controller.abort(), 40000);
+    let unknown = true;
+    return {
+      signal: controller.signal,
+      received(response, recognized) {
+        // 409 表示相同幂等键的请求已受理，无法推断其最终扣次。
+        unknown = !recognized || response.status === 408 || response.status === 409 || response.status >= 500;
+      },
+      finish() {
+        clearTimeout(timer);
+        // GET 只能确认当时的余额，不能追认较早请求的最终结算。
+        if (unknown || controller.signal.aborted) settlementUnknown = true;
+        refresh(true);
+      }
+    };
+  }
+
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('pageshow', resume);
+  resume();
+  return { begin };
+})();
 </script>
 
 
