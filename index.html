@@ -824,9 +824,12 @@ const quotaSync = (() => {
     refresh();
   }
 
+  // 短链最多 5 跳 × 12 秒，最多 3 个 RedFox 候选 × 25 秒，视频并行探测 5 秒。
+  const parseTimeoutMs = 170000;
+
   // 仅在本地校验和人机验证通过后创建。读完响应体之前，结算结果仍未知。
   function begin(controller = new AbortController()) {
-    const timer = setTimeout(() => controller.abort(), 40000);
+    const timer = setTimeout(() => controller.abort(), parseTimeoutMs);
     let unknown = true;
     return {
       signal: controller.signal,
