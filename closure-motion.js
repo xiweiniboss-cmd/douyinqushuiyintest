@@ -57,7 +57,7 @@
   });
   let render,loading=false,failed=false,visible=false,sizeDirty=true;
   let mode=preferred(),prev=0,time=0,width,height,size,cx,cy,id;
-  let view;
+  let view, nextGLCheck=0;
   function resize(){
     const phone=matchMedia(legacy?'(max-width:840px)':'(max-width:959px)').matches;
     const ratio=Math.min(devicePixelRatio,1.6);
@@ -105,6 +105,8 @@
     if(!active||!mode||dialog.open)stage.classList.remove('cl-live');
     if(!active||document.hidden||!(dialog.open||(visible&&mode)))return;
     if(!render){if(!loading)init();return;}
+    // Check the first draw after resize, detail changes or resume, even without another RAF.
+    nextGLCheck=0;
     prev=performance.now()-35;frame(performance.now());
   }
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(stage);
@@ -302,7 +304,6 @@
  }));
  checkGL();
  const plate=part(bg,-220,-380,1280,1280,1,1),actor=part(fg,0,0,720,560,240,187);
- let firstDraw=true;
  return (t,level=1,view=[-220,-380,1280,1280])=>{
   gl.viewport(0,0,canvas.width,canvas.height);
 
@@ -312,7 +313,11 @@
   const d=Math.min(...[1.45,4.04,4.36,6.97].map(at=>Math.abs(t%8-at)));
   let b=Math.min(1,Math.max(0,(.127-d)/.086));
   set('front',1);set('blink',level?b*b*(3-2*b):0);actor();
-  if(firstDraw){checkGL();firstDraw=false;}
+  const now=performance.now();
+  if(now>=nextGLCheck){
+   checkGL();
+   nextGLCheck=now+250;
+  }
  };
   }
 })();
