@@ -93,10 +93,8 @@
       }
     }
     layout();
-        const motion = select('#coastMotion');
     const scene = select('.coast-scene');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    const motionKey = 'jx-coast-motion';
     const portrait = select('#coastPortrait');
     const film = portrait.parentElement;
     const shouldPlay = () => root.dataset.skin === 'rossi' &&
@@ -123,37 +121,18 @@
     portrait.addEventListener('playing', () => film.classList.add('is-ready'));
     portrait.addEventListener('error', () => film.classList.remove('is-ready'));
     document.addEventListener('visibilitychange', syncFilm);
-    let preference;
-    try { preference = localStorage.getItem(motionKey); } catch {}
-    function setMotion() {
-      const enabled = preference == null ? !reduce.matches : preference === 'on';
-      scene.classList.toggle('has-breeze', enabled);
-      const action = enabled ? '暂停' : '播放';
-      motion.title = action + '背景动图';
-      motion.setAttribute('aria-label', motion.title);
-      motion.querySelector('span').textContent = action + '动图';
-      motion.querySelector('small').textContent = action;
+    function syncMotionPreference() {
+      scene.classList.toggle('has-breeze', !reduce.matches);
       syncFilm();
     }
-    setMotion();
-    motion.onclick = () => {
-      preference = scene.classList.contains('has-breeze') ? 'off' : 'on';
-      try { localStorage.setItem(motionKey, preference); } catch {}
-      setMotion();
-    };
-    reduce.addEventListener?.('change', setMotion);
+    syncMotionPreference();
+    reduce.addEventListener?.('change', syncMotionPreference);
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(([entry]) => {
         scene.classList.toggle('out-of-view', !entry.isIntersecting);
         syncFilm();
       }).observe(film);
     }
-    window.addEventListener('storage', event => {
-      if (event.key === motionKey) {
-        preference = event.newValue;
-        setMotion();
-      }
-    });
 
     new MutationObserver(() => {
       layout();

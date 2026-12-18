@@ -122,9 +122,7 @@
   gap: 7px;
   margin-left: 20px;
 }
-[data-skin="rossi"] .coast-nav small,
-[data-skin="rossi"] .has-breeze .play,
-[data-skin="rossi"] .coast-scene:not(.has-breeze) .pause { display: none; }
+[data-skin="rossi"] .coast-nav small { display: none; }
 [data-skin="rossi"] button[id^="coast"] {
   display: inline-flex;
   align-items: center;
@@ -151,8 +149,6 @@
 [data-skin="rossi"] .coast-nav button[id]:hover { background: #fff; }
 [data-skin="rossi"] .coast-nav button[id]:active { box-shadow: 0 1px 0 #4284b643; }
 [data-skin="rossi"] .coast-nav .ico { width: 21px; height: 21px; }
-[data-skin="rossi"] #coastMotion { background: #e6fbffdb; }
-[data-skin="rossi"] #coastMotion:hover { background: #e6fbff; }
 
 [data-skin="rossi"] #coastChat { position: relative; }
 [data-skin="rossi"] #coastChat #clPetBadge { top: -1px; right: -2px; display: block; }
@@ -553,7 +549,7 @@
   [data-skin="rossi"] #coastHistory:hover svg { transform: rotate(-28deg); }
   [data-skin="rossi"] #coastSkins:hover svg { transform: rotate(12deg); }
   [data-skin="rossi"] #coastChat:hover svg, [data-skin="rossi"] :is(#pasteBtn,#btnPaste,#paste-btn,#paste):hover svg { transform: translateY(-2px); }
-  [data-skin="rossi"] #coastMotion:hover svg, [data-skin="rossi"] #clImgBtn:hover svg { transform: scale(1.12); }
+  [data-skin="rossi"] #clImgBtn:hover svg { transform: scale(1.12); }
   [data-skin="rossi"] :is(#parseBtn,#btnParse,#goBtn,#parse-btn,#go):hover .ico { transform: rotate(60deg); }
 }
 @media (max-width: 580px) {
