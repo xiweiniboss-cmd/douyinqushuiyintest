@@ -2,10 +2,10 @@
 (() => {
   const key = 'jx-skin-v1';
   const root = document.documentElement;
-  const colors = new Map([['closure', '#0b0c19'], ['dark', '#121519'], ['paper', '#f4eedc']]);
+  const colors = new Map([['rossi', '#eaf6ff'], ['closure', '#0b0c19'], ['dark', '#121519'], ['paper', '#f4eedc']]);
   const theme = document.querySelector('meta[name="theme-color"]');
   function apply(value) {
-    root.dataset.skin = colors.has(value) ? value : 'closure';
+    root.dataset.skin = colors.has(value) ? value : 'rossi';
     theme.content = colors.get(root.dataset.skin);
     const control = document.querySelector('#skins input[value="' + root.dataset.skin + '"]');
     if (control) control.checked = true;

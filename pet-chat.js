@@ -287,7 +287,7 @@
             chatTsTip.textContent = '发送前请完成人机验证';
             tsWid = window.turnstile.render(chatTsBox, {
               sitekey: key,
-              theme: document.documentElement.dataset.skin === 'paper' ? 'light' : 'dark',
+              theme: ['paper','rossi'].includes(document.documentElement.dataset.skin) ? 'light' : 'dark',
               language: 'zh-cn',
               callback: function (t) {
                 tsToken = t || '';
@@ -414,7 +414,20 @@
       if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1500 });
       else setTimeout(warm, 300);
     }, { once: true });
-    petImg.src = idlePetUrl;
+    // The coastal skin has a direct chat entry in the header.
+    function syncPet() {
+      var coast = document.documentElement.dataset.skin === 'rossi';
+      var chatButton = $c('coastChat');
+      if (chatButton) (coast ? chatButton : petBtn).appendChild(petBadge);
+      if (coast) promptBox.hidden = true;
+      var welcome = chatMsgs.querySelector('.cl-welcome');
+      if (welcome) welcome.textContent = welcomeText();
+      if (!coast && !petImg.hasAttribute('src')) {
+        petImg.src = idlePetUrl;
+      }
+    }
+    syncPet();
+    new MutationObserver(syncPet).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
 
     function playPetClip(clip, ms) {
       if (petMotion.matches || document.hidden) return;
@@ -466,13 +479,20 @@
       } catch (e) { return ''; }
     }
 
+    function welcomeText() {
+      return document.documentElement.dataset.skin === 'rossi'
+        ? '你好呀，我是洛茜！解析或保存遇到了问题？把作品链接和截图发在这里，站长看到后会回复你。'
+        : '博士好！我是可露希尔。遇到解析失败、保存不了或还有水印，直接发文字或截图就行——站长在线时会实时回复你，暂离时也会保存为留言，回头上线就能看到回复！';
+    }
+
     function addWelcome() {
       if (chatMsgs.querySelector('.is-sys')) return;
       var row = document.createElement('div');
       row.className = 'cl-msg is-sys';
       var bub = document.createElement('div');
       bub.className = 'cl-bub';
-      bub.textContent = '博士好！我是可露希尔。遇到解析失败、保存不了或还有水印，直接发文字或截图就行——站长在线时会实时回复你，暂离时也会保存为留言，回头上线就能看到回复！';
+      bub.classList.add('cl-welcome');
+      bub.textContent = welcomeText();
       row.appendChild(bub);
       chatMsgs.appendChild(row);
     }
@@ -578,7 +598,7 @@
         }
         var unread = Number(j.unreadUser) || 0;
         setUnreadBadge(unread);
-        if (unread > 0 && !chatOpen && announce) {
+        if (unread > 0 && !chatOpen && announce && document.documentElement.dataset.skin !== 'rossi') {
           promptText.textContent = '博士，站长回复你啦！快点开看看～';
           promptBox.hidden = false;
           playPetClip('happy.webp', 3000);
