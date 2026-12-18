@@ -97,7 +97,16 @@
 }
 @keyframes coast-surf { to { background-position-x: 100vw; } }
 [data-skin="rossi"] .topbar { padding: 0; min-height: 44px; border: none; gap: 10px; }
-[data-skin="rossi"] .coast-logo { color: var(--jx-primary); width: 39px; }
+[data-skin="rossi"] .coast-logo { width: 39px; }
+/* Keep the platform mark square when the mobile navigation fills the row. */
+[data-skin="rossi"] .topbar .coast-logo {
+  display: block;
+  flex: none;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 25%;
+  box-shadow: 0 1px 3px #10386124, 0 0 0 1px #1038610c;
+}
 [data-skin="rossi"] .brand-name { font: 900 22px/1.2 Coast, var(--jx-font); }
 [data-skin="rossi"] .has-breeze:not(.out-of-view)::before {
   content: "";
