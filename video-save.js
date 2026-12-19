@@ -11,7 +11,43 @@
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const limit = 100 * 1024 * 1024;
   const bytes = n => n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
-  let current;
+  let current, pending;
+
+  function reset() {
+    current?.dismiss();
+    if (pending?.button) {
+      pending.button.onclick = null;
+      pending.button.remove();
+    }
+    pending = null;
+  }
+  window.addEventListener('pagehide', reset);
+
+  // start() owns a single file. present() leaves ownership with the page.
+  function remember(key, file, options) {
+    const entry = {key, file, share: options.share};
+    pending = entry;
+    if (!options.trigger) return;
+    const button = entry.button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn';
+    button.textContent = '再次保存视频（无需重新下载）';
+    button.onclick = () => {
+      if (pending === entry && !current) ready(dialog(), entry.file, entry.share, reset);
+    };
+    options.trigger.after(button);
+  }
+
+  // Keep the URL usable for Safari for one minute after the most recent tap.
+  function fileURL(ui, file) {
+    const url = ui.objectURL || (ui.objectURL = URL.createObjectURL(file));
+    clearTimeout(ui.revoke);
+    ui.revoke = setTimeout(() => {
+      URL.revokeObjectURL(url);
+      ui.objectURL = null;
+    }, 60000);
+    return url;
+  }
 
   function link(href, name) {
     const a = document.createElement('a');
@@ -39,12 +75,13 @@
       <div id="jx-video-info" role="status">正在连接视频源…</div>
       <button type="button" class="jx-share" hidden>保存视频</button>
       <button type="button" class="jx-file" hidden>存储到文件</button>
+      <button type="button" class="jx-discard" hidden>丢弃已下载文件</button>
       <button type="button" class="jx-close">取消下载</button>`;
     const get = selector => box.querySelector(selector);
     const ui = {
       box, title: get('strong'), pct: get('.jx-pct'), meter: get('progress'),
       size: get('.jx-size'), info: get('#jx-video-info'), share: get('.jx-share'),
-      file: get('.jx-file'), close: get('.jx-close'), controller: new AbortController()
+      file: get('.jx-file'), discard: get('.jx-discard'), close: get('.jx-close'), controller: new AbortController()
     };
     function dismiss() {
       if (current !== ui) return;
@@ -52,10 +89,9 @@
       ui.controller.abort();
       if (box.open && box.close) box.close();
       box.remove();
-      // Safari can still be consuming the URL when the sheet is dismissed.
-      const url = ui.objectURL;
-      if (url) setTimeout(() => URL.revokeObjectURL(url), 60000);
+      ui.file.onclick = ui.share.onclick = ui.discard.onclick = null;
     }
+    ui.dismiss = dismiss;
     ui.close.onclick = dismiss;
     box.oncancel = event => { event.preventDefault(); dismiss(); };
     box.onclose = dismiss;
@@ -79,7 +115,15 @@
     ui.info.textContent = total ? '请保持此页面打开。' : '正在接收视频，来源未提供文件大小。';
   }
 
-  function ready(ui, file, shareRequested) {
+  function ready(ui, file, shareRequested, discard) {
+    if (discard) {
+      ui.discard.hidden = false;
+      ui.discard.onclick = () => {
+        if (current !== ui) return;
+        ui.dismiss();
+        discard();
+      };
+    }
     ui.title.textContent = '视频下载完成';
     ui.meter.value = 100;
     ui.pct.textContent = '100%';
@@ -87,8 +131,8 @@
     ui.close.textContent = '关闭';
     ui.file.hidden = false;
     ui.file.onclick = () => {
-      if (!ui.objectURL) ui.objectURL = URL.createObjectURL(file);
-      link(ui.objectURL, file.name);
+      if (current !== ui) return;
+      link(fileURL(ui, file), file.name);
       ui.info.textContent = apple
         ? '在「文件」App 的下载目录中打开视频，点分享，再选「存储视频」。'
         : '已请求浏览器保存，请查看下载列表。';
@@ -113,18 +157,20 @@
       ? '点「保存视频」，在系统分享菜单中选择「存储视频」，即可存入相册。'
       : '点「系统分享」选择保存位置。';
     ui.share.onclick = async () => {
-      if (ui.share.disabled) return;
+      if (current !== ui || ui.share.disabled) return;
       ui.share.disabled = true;
       try {
         // No async work before share(): Safari requires a fresh user gesture.
         await navigator.share({files: [file]});
-        ui.info.textContent = '已打开系统分享。请在相册或「文件」中确认是否已保存。';
+        if (current !== ui) return;
+        ui.info.textContent = '系统分享已返回。请在相册或「文件」中确认是否已保存。';
       } catch (error) {
-        ui.info.textContent = error.name === 'AbortError'
+        if (current !== ui) return;
+        ui.info.textContent = error?.name === 'AbortError'
           ? '已取消分享。视频仍在本页，可以再次保存。'
           : '请再点一次「' + ui.share.textContent + '」，或改用「存储到文件」。';
       } finally {
-        ui.share.disabled = false;
+        if (current === ui) ui.share.disabled = false;
       }
     };
     // Short transfers can finish within the original tap's activation window.
@@ -133,9 +179,10 @@
   }
 
   // Integrate with sites that already handle progress, retries or resumable downloads.
-  function present(file) {
+  function present(file, discard) {
     if (!apple || current || !file?.size || !file.type.startsWith('video/')) return false;
-    ready(dialog(), file, true);
+    reset();
+    ready(dialog(), file, true, discard);
     return true;
   }
 
@@ -155,7 +202,14 @@
 
   async function transfer(ui, href, name) {
     const controller = new AbortController();
-    const abort = () => controller.abort();
+    let reader, res, doneReading = false;
+    const abort = () => {
+      if (controller.signal.aborted) return;
+      if (!doneReading) {
+        try { (reader || res?.body)?.cancel()?.catch(() => {}); } catch {}
+      }
+      controller.abort();
+    };
     const signal = ui.controller.signal;
     signal.addEventListener('abort', abort, {once: true});
     let timer, nextPaint = 0;
@@ -165,24 +219,28 @@
     };
     try {
       arm();
-      const res = await fetch(href, {
+      res = await fetch(href, {
         signal: controller.signal, credentials: 'same-origin', referrerPolicy: 'no-referrer'
       });
+      if (controller.signal.aborted) throw new Error('Cancelled');
       const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       if (res.status !== 200 || res.headers.has('content-range') || !res.body?.getReader ||
           (type && !type.startsWith('video/') && !['application/octet-stream','binary/octet-stream','application/mp4'].includes(type))) {
         throw new Error('Invalid response');
       }
       const encoding = res.headers.get('content-encoding');
-      const total = encoding && encoding !== 'identity' ? 0 : Number(res.headers.get('content-length')) || 0;
+      const length = encoding && encoding !== 'identity' ? null : res.headers.get('content-length');
+      const total = Number(length);
+      if (length !== null && !(total > 0)) throw new Error('Invalid length');
       if (total > limit) return null;
       paint(ui, 0, total);
-      const reader = res.body.getReader();
+      reader = res.body.getReader();
       const chunks = [];
       let received = 0;
       for (;;) {
         const {value, done} = await reader.read();
-        if (done) break;
+        if (controller.signal.aborted) throw new Error('Cancelled');
+        if (done) { doneReading = true; break; }
         received += value.byteLength;
         if (received > limit) return null;
         if (total && received > total) throw new Error('Length mismatch');
@@ -198,15 +256,17 @@
       const extension = {'video/webm': '.webm', 'video/quicktime': '.mov'}[mime];
       const file = new File(chunks, extension ? name.replace(/\.mp4$/i, extension) : name, {type: mime});
       if (/^\s*[<{\[]/.test(await file.slice(0, 64).text())) throw new Error('Invalid media');
+      if (controller.signal.aborted) throw new Error('Cancelled');
       return file;
     } finally {
       clearTimeout(timer);
       signal.removeEventListener('abort', abort);
       abort();
+      reader?.releaseLock();
     }
   }
 
-  async function run(ui, urls, name, options) {
+  async function run(ui, urls, name, options, key) {
     const original = urls[0];
     if (options.size > limit) return fallback(ui, original, name, true, true);
     for (const url of urls) {
@@ -218,18 +278,31 @@
         continue;
       }
       if (current !== ui) return;
-      if (!file) return fallback(ui, original, name, true, false);
-      return ready(ui, file, options.share);
+      if (!file) return fallback(ui, url, name, true, false);
+      remember(key, file, options);
+      return ready(ui, file, options.share, reset);
     }
     fallback(ui, original, name, false, false);
     ui.share.hidden = false;
     ui.share.textContent = '重试下载';
-    ui.share.onclick = () => { ui.close.click(); start(urls, name, options); };
+    ui.share.onclick = () => {
+      if (current !== ui) return;
+      ui.dismiss();
+      start(urls, name, options);
+    };
+  }
+
+  // A probe can finish after the first click and change the page's download route.
+  function reopen(input, name) {
+    if (!pending) return false;
+    const urls = Array.isArray(input) ? input : [input];
+    if (pending.key !== JSON.stringify([urls, name])) return false;
+    if (!current) ready(dialog(), pending.file, pending.share, reset);
+    return true;
   }
 
   function start(input, name, options = {}) {
-    const urls = Array.isArray(input) ? input : [input];
-    if (current) return true;
+    const urls = Array.isArray(input) ? input.slice() : [input];
     if (!urls.length || !urls.every(value => {
       try {
         if (typeof value !== 'string' || !value.trim()) return false;
@@ -238,9 +311,15 @@
           !url.username && !url.password;
       } catch { return false; }
     })) return false;
-    run(dialog(), urls, name, options);
+    if (reopen(urls, name)) return true;
+    const key = JSON.stringify([urls, name]);
+    if (current?.key === key) return true;
+    reset();
+    const ui = dialog();
+    ui.key = key;
+    run(ui, urls, name, options, key);
     return true;
   }
 
-  window.JxVideoSave = {start, present};
+  window.JxVideoSave = {start, present, reopen, reset};
 })();
