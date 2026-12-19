@@ -635,6 +635,10 @@ function isDouyinUrl(u) {
 async function resolveShortLink(url) {
   let cur = url;
   for (let i = 0; i < 5; i++) {
+    // 已到达作品页，无需再下载整页 HTML；只匹配真实主机与路径。
+    const page = new URL(cur);
+    if (['www.douyin.com', 'douyin.com'].includes(page.hostname) &&
+        /^\/(?:video|note)\/[0-9]+\/?$/i.test(page.pathname)) return cur;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
@@ -645,7 +649,7 @@ async function resolveShortLink(url) {
         signal: ctrl.signal,
       });
       const loc = resp.headers.get('location');
-      await resp.arrayBuffer().catch(() => {});
+      resp.body?.cancel().catch(() => {});
       if (resp.status >= 300 && resp.status < 400 && loc) {
         const next = new URL(loc, cur).toString();
         if (!isDouyinUrl(next)) return cur;
@@ -772,7 +776,8 @@ async function parseShareViaRedFox(shareText, apiKey, debug) {
 
 // 探测每个候选视频地址的大小（Range: bytes=0-0，从 Content-Range 读总长；不支持 Range 时退回 Content-Length）
 const MAX_SANE_VIDEO_BYTES = 500 * 1024 * 1024;
-const PROBE_TIMEOUT_MS = 5000;
+// 仅用于排序和展示。超时保留候选，大小未知交给浏览器原生下载。
+const PROBE_TIMEOUT_MS = 1800;
 async function probeSize(url) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
@@ -826,7 +831,25 @@ function parseRateError(rate) {
   return response;
 }
 
-async function handleParse(request, env) {
+// 只有非关键统计可在响应后完成。额度和计费仍须同步确认。
+async function recordParseStats(kv, cf, ip, deviceId) {
+  const cc = String(cf.country || 'XX').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) || 'XX';
+  const entry = { t: Date.now(), ip, dev: deviceId || '', cc, region: cf.region || '', city: cf.city || '' };
+  async function increment(key) {
+    const current = Number((await kv.get(key)) || 0);
+    await kv.put(key, String(current + 1));
+  }
+  async function history() {
+    const key = 'parsehist_douyin';
+    const raw = await kv.get(key);
+    let list;
+    try { list = JSON.parse(raw || '[]'); } catch {}
+    await kv.put(key, JSON.stringify([entry, ...(Array.isArray(list) ? list.slice(0, 19) : [])]));
+  }
+  await Promise.allSettled([increment('stats_parse_douyin'), increment('geoparse_douyin_' + cc), history()]);
+}
+
+async function handleParse(request, env, ctx) {
   const apiKey = (env.REDFOX_API_KEY || '').trim();
   if (!apiKey) return json({ ok: false, error: '解析服务暂不可用，请稍后重试' }, 503);
   const reqUrl = new URL(request.url);
@@ -875,41 +898,10 @@ async function handleParse(request, env) {
         title: result.title,
         media: result.type === 'image' && Array.isArray(result.images) && result.images.length > 1 ? 'images' : result.type,
       });
-      // 本站解析次数统计（仅成功计数）
       if (env.FEEDBACK_KV) {
-        try {
-          const cur = Number((await env.FEEDBACK_KV.get('stats_parse_douyin')) || 0);
-          await env.FEEDBACK_KV.put('stats_parse_douyin', String(cur + 1));
-        } catch {}
-      }
-      // 解析者归属地分布（按站点+国家聚合）
-      if (env.FEEDBACK_KV) {
-        try {
-          const cf = request.cf || {};
-          const cc = String(cf.country || 'XX').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) || 'XX';
-          const gk = 'geoparse_douyin_' + cc;
-          const gc = Number((await env.FEEDBACK_KV.get(gk)) || 0);
-          await env.FEEDBACK_KV.put(gk, String(gc + 1));
-        } catch {}
-      }
-      // 最近解析记录（每站保留最近 20 条）
-      if (env.FEEDBACK_KV) {
-        try {
-          const cf2 = request.cf || {};
-          const hk = 'parsehist_douyin';
-          let hist = [];
-          try { hist = JSON.parse((await env.FEEDBACK_KV.get(hk)) || '[]'); } catch {}
-          if (!Array.isArray(hist)) hist = [];
-          hist.unshift({
-            t: Date.now(),
-            ip: parseIp,
-            dev: deviceId || '',
-            cc: String(cf2.country || 'XX').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) || 'XX',
-            region: cf2.region || '',
-            city: cf2.city || '',
-          });
-          await env.FEEDBACK_KV.put(hk, JSON.stringify(hist.slice(0, 20)));
-        } catch {}
+        const stats = recordParseStats(env.FEEDBACK_KV, request.cf || {}, parseIp, deviceId);
+        if (ctx?.waitUntil) ctx.waitUntil(stats);
+        else await stats;
       }
       return json({ ok: true, ...result });
     } catch (e) {
@@ -1499,7 +1491,7 @@ function createParseLog(site, opts) {
     if (await check(request, env, ctx)) return blockedResponse();
     return run();
   }
-  // 用法：return pl.wrap(request, env, ctx, () => handleParse(request, env));  handleParse 里过了人机验证和频控后调 plPass(request)，
+  // 用法：return pl.wrap(request, env, ctx, () => handleParse(request, env, ctx));  handleParse 里过了人机验证和频控后调 plPass(request)，
   // 解析成功拿到结果后调 plMeta(request, { cover, title, media })
   async function wrap(request, env, ctx, run) {
     if (plIsPreview(request, env)) return plPreviewResponse();
@@ -2167,7 +2159,7 @@ const app = {
     const chatResp = await liveChat.handle(request, env, ctx);
     if (chatResp) return chatResp;
 
-    if (url.pathname === '/api/parse') return pl.wrap(request, env, ctx, () => handleParse(request, env));
+    if (url.pathname === '/api/parse') return pl.wrap(request, env, ctx, () => handleParse(request, env, ctx));
     if (url.pathname === '/api/dl') return pl.guard(request, env, ctx, () => handleDl(request));
 
     if (url.pathname === '/api/diag')

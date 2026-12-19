@@ -68,3 +68,39 @@ test('成功才扣日额度，前 30 次成功，第 31 次拒绝，零点恢复
   assert.equal(body.ok === true, true, JSON.stringify(body));
   assert.deepEqual(await quota(), [30, 1, 29]);
 });
+
+test('短链只取跳转，不拉作品页。慢 KV 不阻塞结果，成功额度先确认', async t => {
+  const db = sqliteD1();
+  t.after(() => db.db.close());
+  const pending = Promise.withResolvers();
+  const jobs = [], writes = [], calls = [];
+  const env = {PARSE_DB:db, TURNSTILE_DISABLED:'1', ...permitted, REDFOX_API_KEY:'test',
+    FEEDBACK_KV:{get:() => pending.promise, async put(key){ writes.push(key); }}};
+  const short = 'https://v.douyin.com/example/';
+  const media = 'https://v26.douyinvod.com/a.mp4';
+  let cancelled = false;
+  t.mock.method(globalThis,'fetch',async target => {
+    const url = new URL(target);
+    calls.push(url.hostname);
+    if (url.href === short) return new Response(new ReadableStream({cancel(){cancelled = true;}}),
+      {status:302,headers:{location:link}});
+    if (url.hostname === 'redfox.hk') return Response.json({code:2000,data:{video_url:media}});
+    if (url.href === media) return new Response('x',{status:206,headers:{'content-range':'bytes 0-0/4096'}});
+    throw new Error('Unexpected fetch');
+  });
+  const request = path => worker.fetch(new Request(origin+path, {headers:{'cf-connecting-ip':ip}}),env,{waitUntil:p=>jobs.push(p)});
+  const timer = setTimeout(()=>pending.resolve(null),2000);
+  try {
+    const result = await (await request('/api/parse?url='+encodeURIComponent(short))).json();
+    assert.deepEqual(result.sizes,[4096]);
+    assert.deepEqual(calls,['v.douyin.com','redfox.hk','v26.douyinvod.com']);
+    assert.equal(cancelled,true);
+    assert.equal((await (await request(quotaPath)).json()).used,1);
+    assert.deepEqual(writes,[]);
+  } finally {
+    clearTimeout(timer);
+    pending.resolve(null);
+    while (jobs.length) await jobs.shift();
+  }
+  assert.deepEqual(writes.sort(),['geoparse_douyin_XX','parsehist_douyin','stats_parse_douyin']);
+});
