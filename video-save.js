@@ -504,5 +504,5 @@
     return true;
   }
 
-  window.JxVideoSave = {start, present, reopen, reset, readVideo};
+  window.JxVideoSave = {start, present, reopen, reset, readVideo, report};
 })();
