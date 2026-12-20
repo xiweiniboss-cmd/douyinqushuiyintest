@@ -133,6 +133,7 @@
     ui.file.onclick = () => {
       if (current !== ui) return;
       link(fileURL(ui, file), file.name);
+      report('save');
       ui.info.textContent = apple
         ? '在「文件」App 的下载目录中打开视频，点分享，再选「存储视频」。'
         : '已请求浏览器保存，请查看下载列表。';
@@ -162,6 +163,7 @@
       try {
         // No async work before share(): Safari requires a fresh user gesture.
         await navigator.share({files: [file]});
+        report('share');
         if (current !== ui) return;
         ui.info.textContent = '系统分享已返回。请在相册或「文件」中确认是否已保存。';
       } catch (error) {
@@ -202,7 +204,99 @@
 
   // A size probe is only a hint. Never join bytes across URLs or weak validators.
   const strong = tag => tag && tag.length <= 512 && /^"[\x21\x23-\x7e]+"$/.test(tag);
+  // No referrer, cookie, link, file name or user ID is sent with an event.
+  function report(kind, ms = 0) {
+    if (window.location?.protocol !== 'https:' || navigator.globalPrivacyControl || navigator.doNotTrack === '1') return;
+    try {
+      fetch('https://allfeedback.pages.dev/api/media-event', {
+        method:'POST', mode:'cors', keepalive:true, credentials:'omit', referrerPolicy:'no-referrer',
+        redirect:'error', body:kind + ',' + Math.min(3600000, Math.max(0, Math.round(ms)))
+      }).catch(() => {});
+    } catch { /* Telemetry cannot block saving. */ }
+  }
+
   async function readVideo(href, signal, progress, options = {}) {
+    const started = Date.now();
+    try {
+      const blob = await fetchVideo(href,signal,progress,options);
+      report(blob ? 'ready' : 'native', Date.now()-started);
+      return blob;
+    } catch (error) {
+      if (!signal.aborted) window.JxParseFetch?.invalidate?.();
+      report(signal.aborted ? 'cancel' : 'failed', Date.now()-started);
+      throw error;
+    }
+  }
+
+  // One exact input in this document only. No storage, credentials, verification
+  // headers, failure receipts or quota responses are replayed.
+  let recent;
+  function invalidate() { clearTimeout(recent?.timer); recent = undefined; }
+  window.addEventListener('pagehide', invalidate);
+  function waitForResult(promise, signal) {
+    if (!signal) return promise;
+    return new Promise((resolve,reject) => {
+      const abort = () => reject(signal.reason || new DOMException('Aborted','AbortError'));
+      if (signal.aborted) return abort();
+      signal.addEventListener('abort',abort,{once:true});
+      promise.then(resolve,reject).finally(() => signal.removeEventListener('abort',abort));
+    });
+  }
+  async function parseFetch(url, init = {}) {
+    const method = init.method || 'GET';
+    const input = method === 'POST' ? JSON.parse(init.body).url : url;
+    const key = JSON.stringify([method,url,input]);
+    const previous = recent;
+    if (previous && previous.key === key && !previous.signal?.aborted &&
+        (!previous.expires || previous.expires > Date.now())) {
+      const reuse = !!previous.expires;
+      const raw = await waitForResult(previous.result,init.signal);
+      if (!raw || recent !== previous || Date.now() >= previous.expires) {
+        throw new Error('上次解析没有可复用的结果，请重试');
+      }
+      report(reuse ? 'reuse' : 'joined');
+      return new Response(raw,{headers:{'Content-Type':'application/json','X-Jx-Reuse':'1'}});
+    }
+    invalidate();
+    let finish;
+    const current = recent = {key,signal:init.signal,result:new Promise(resolve => { finish = resolve; })};
+    let saved;
+    try {
+      const response = await fetch(url,init);
+      if (response.status !== 200 || !/application\/json/i.test(response.headers.get('content-type') || '') ||
+          Number(response.headers.get('content-length')) > 262144) return response;
+      const reader = response.clone().body?.getReader();
+      if (!reader) return response;
+      let raw = '', size = 0;
+      const decoder = new TextDecoder();
+      try {
+        for (;;) {
+          const {done,value} = await reader.read();
+          if (done) break;
+          size += value.length;
+          if (size > 262144) { reader.cancel().catch(() => {}); return response; }
+          raw += decoder.decode(value,{stream:true});
+        }
+        raw += decoder.decode();
+        const j = JSON.parse(raw);
+        const good = j && !j.error && !j.receipt && !j.client_fallback &&
+          (j.ok === true || ([0,200].includes(j.code) && j.data && j.msg !== 'empty') ||
+           (j.ok === undefined && Array.isArray(j.items) && j.items.length));
+        if (good && recent === current && !init.signal?.aborted) {
+          saved = raw;
+          current.expires = Date.now() + 20000;
+          current.timer = setTimeout(() => { if (recent === current) invalidate(); },20000);
+        }
+      } catch { /* Keep the original response for site-specific error handling. */ }
+      return response;
+    } finally {
+      if (!saved && recent === current) invalidate();
+      finish(saved);
+    }
+  }
+  window.JxParseFetch = Object.assign(parseFetch,{invalidate});
+
+  async function fetchVideo(href, signal, progress, options = {}) {
     const parallel = Number.isSafeInteger(options.size) && options.size >= 12 * 1048576 &&
       options.size <= limit && strong(options.etag) && !navigator.connection?.saveData &&
       new URL(href, location.href).origin === new URL(location.href).origin;
@@ -318,6 +412,7 @@
       if (pos === null) return null;
       if (end && pos < end) {
         if (!tag || pos <= start) throw new Error('视频下载不完整');
+        report('retry');
         const retry = await open(pos, end);
         if (await retry.drain(chunks, pos, end) !== end) throw new Error('视频续传不完整');
       }
@@ -353,7 +448,10 @@
 
   async function run(ui, urls, name, options, key) {
     const original = urls[0];
-    if (options.size > limit) return fallback(ui, original, name, true, true);
+    if (options.size > limit) {
+      report('native');
+      return fallback(ui, original, name, true, true);
+    }
     for (const url of urls) {
       let file;
       try {
