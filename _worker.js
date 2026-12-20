@@ -632,15 +632,16 @@ function isDouyinUrl(u) {
   }
 }
 
-async function resolveShortLink(url) {
+async function resolveShortLink(url, deadline = mediaDeadline(10000)) {
   let cur = url;
   for (let i = 0; i < 5; i++) {
     // 已到达作品页，无需再下载整页 HTML；只匹配真实主机与路径。
     const page = new URL(cur);
     if (['www.douyin.com', 'douyin.com'].includes(page.hostname) &&
         /^\/(?:video|note)\/[0-9]+\/?$/i.test(page.pathname)) return cur;
+    if (!deadline.left) break;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const timer = setTimeout(() => ctrl.abort(), deadline.limit(6000));
     try {
       const resp = await fetch(cur, {
         method: 'GET',
@@ -880,14 +881,17 @@ async function handleParse(request, env, ctx) {
   // 频控：先记录冷却，成功后再计入日额度
   const parseIp = request.headers.get('cf-connecting-ip') || '';
   const deviceId = new URL(request.url).searchParams.get('deviceId') || '';
-  const rl = await rateTake(env, 'douyin', parseIp);
+  const task = await mediaTask(request,env,ctx,'douyin',shareText);
+  if (task.error) return task.error;
+  const clock=mediaDeadline(32000);
+  const rl = await rateTake(env, 'douyin', parseIp, RL_DAILY_LIMIT, task.renew ? 0 : RL_COOLDOWN_SECS);
   if (!rl.ok) return parseRateError(rl);
 
   return await withSuccessSlot(env.PARSE_DB, rl.key, RL_DAILY_LIMIT, async () => {
     plPass(request); // 人机验证 + 冷却 + 每日次数都过了：这次解析才记进 D1 parse_log
     try {
-      const result = await parseShareViaRedFox(shareText, { apiKey, guardedFetch: redfoxClient(request, env, 'douyin', shareText, ctx) }, debug);
-      const completed = await rateConfirm(env, rl);
+      const result = await parseShareViaRedFox(shareText, { apiKey, guardedFetch: redfoxClient(request, env, 'douyin', shareText, ctx, clock) }, debug);
+      const completed = task.renew ? {ok:true} : await rateConfirm(env, rl);
       if (!completed.ok) return parseRateError(completed);
       // 探测各视频地址大小，大小正常的排前面；探测失败保持原顺序
       try {
@@ -903,12 +907,12 @@ async function handleParse(request, env, ctx) {
         title: result.title,
         media: result.type === 'image' && Array.isArray(result.images) && result.images.length > 1 ? 'images' : result.type,
       });
-      if (env.FEEDBACK_KV) {
+      if (!task.renew && env.FEEDBACK_KV) {
         const stats = recordParseStats(env.FEEDBACK_KV, request.cf || {}, parseIp, deviceId);
         if (ctx?.waitUntil) ctx.waitUntil(stats);
         else await stats;
       }
-      return json({ ok: true, ...result });
+      return task.finish(json({ ok: true, ...result }));
     } catch (e) {
       if (e.protectedStatus) throw e;
       const body = { ok: false, error: debug ? e.message : '解析失败，请检查分享链接或稍后重试' };
@@ -2335,6 +2339,113 @@ async function stopOnUncertainty(db) {
   }
 }
 
+// BEGIN shared media reliability
+function mediaSample(env, ctx, site, route, success, started, micros = null) {
+  const time = Date.now();
+  if (!env.PARSE_DB?.prepare) return;
+  const ms = Math.max(0,Math.min(time-started,3600000));
+  try {
+    const priced = Number.isSafeInteger(micros) && micros>=0 && micros<=1000000000000;
+    const job = env.PARSE_DB.prepare('INSERT INTO media_window(slot,site,route,n,ok,ms,slow,priced,micros) VALUES(?,?,?,1,?,?,?,?,?) '+
+      'ON CONFLICT(slot,site,route) DO UPDATE SET n=n+1,ok=ok+excluded.ok,ms=ms+excluded.ms,slow=slow+excluded.slow,priced=priced+excluded.priced,micros=micros+excluded.micros')
+      .bind(Math.floor(time/300000),site,route,+!!success,ms,+(ms>8000),+priced,priced?micros:0).run().catch(()=>{});
+    ctx?.waitUntil?.(job);
+  } catch { /* No retries or changes to quota on metric failure. */ }
+}
+
+async function mediaRanking(env,site,routes) {
+  const original = routes.slice();
+  let timer;
+  try {
+    const query=env.PARSE_DB.prepare('SELECT route,sum(n) n,sum(ok) ok,sum(ms) ms,sum(priced) priced,sum(micros) micros FROM media_window '+
+      'WHERE slot BETWEEN ? AND ? AND site=? GROUP BY route');
+    const slot=Math.floor(Date.now()/300000);
+    const rows=await Promise.race([query.bind(slot-11,slot,site).all(),new Promise(resolve=>{
+      timer=setTimeout(()=>resolve(null),350);
+    })]);
+    const scores=new Map();
+    const usage=new Map((rows?.results||[]).map(r=>[r.route,r]));
+    const chargeRoute={xhs_media:'rf_media',xhs_detail:'rf_detail'};
+    for(const r of rows?.results || []) {
+      if(r.n<5 || !routes.includes(r.route)) continue;
+      // Give new routes a neutral prior. A reduced priority never removes a fallback.
+      const c=usage.get(chargeRoute[r.route]) || r;
+      const cost=c.priced===c.n ? Math.min(0.12, c.micros/1e6/c.n*0.015) : 0;
+      scores.set(r.route,(r.ok+2)/(r.n+4)-Math.min(.2,r.ms/r.n/60000)-cost);
+    }
+    const score = k=>scores.get(k) ?? .5;
+    const best=original.slice().sort((a,b)=>score(b)-score(a));
+    return score(best[0])-score(original[0])>.12 ? best : original;
+  } catch {return original;}
+  finally {clearTimeout(timer);}
+}
+
+// Single-use recovery after a successful, fully authenticated parse. Only opaque
+// digests are stored. No renewal creates a successor ticket or retries on its own.
+async function mediaTask(request,env,ctx,site,input) {
+  const start=Date.now(), db=env.PARSE_DB;
+  const raw=request.headers.get('X-Jx-Renew');
+  const renew=raw!==null;
+  const ip=request.headers.get('CF-Connecting-IP');
+  const enabled=db?.prepare && ip && request.headers.get('X-Jx-Task')==='1';
+  const bad=()=>Response.json({ok:false,code:-1,msg:'刷新凭据已失效，请重新解析',error:'刷新凭据已失效，请重新解析'},
+    {status:409,headers:{'Cache-Control':'no-store'}});
+  const day=Math.floor((start+28800000)/86400000);
+  async function digest(token) {
+    const msg=JSON.stringify(['renew-v1',day,site,ip,new URL(request.url).origin,input,token]);
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(msg));
+    return 'renew:'+btoa(String.fromCharCode(...new Uint8Array(bytes)));
+  }
+  if(renew) {
+    if(!enabled || !/^[a-f0-9-]{36}$/.test(raw))return {error:bad()};
+    try {
+      const used=await db.prepare('DELETE FROM media_guard WHERE k=? AND exp>? RETURNING k').bind(await digest(raw),Date.now()).first();
+      if(!used?.k) return {error:bad()};
+    } catch {return {error:bad()};}
+  }
+  return {renew, async finish(response) {
+    mediaSample(env,ctx,site,renew?'refreshed':'parsed',true,start);
+    if (renew) response.headers.set('X-Jx-Refreshed','1');
+    if(!enabled || renew || !response.ok) return response;
+    try {
+      const id=crypto.randomUUID();
+      const expiration=Math.min(Date.now()+60*60000,(day+1)*86400000-28800000);
+      const key=await digest(id);
+      const ticket=await db.prepare('INSERT INTO media_guard(k,exp) VALUES(?,?) RETURNING k').bind(key,expiration).first();
+      if(ticket?.k===key) {
+        response.headers.set('X-Jx-Renew',id);
+        response.headers.set('X-Jx-Valid-For',String(Math.max(0,expiration-Date.now())));
+        response.headers.set('Cache-Control','private, no-store');
+      }
+    } catch { /* Keep the completed result even if optional renewal is unavailable. */ }
+    return response;
+  }};
+}
+
+function mediaDeadline(ms) {
+  const until=Date.now()+ms;
+  return {
+    get left(){return Math.max(0,until-Date.now());},
+    limit(max){return Math.max(1,Math.min(max,this.left));},
+    signal(prior) {
+      if(!this.left)throw new DOMException('解析已超时','TimeoutError');
+      const hard=AbortSignal.timeout(this.limit(30000));
+      if(!prior)return hard;
+      if(AbortSignal.any)return AbortSignal.any([prior,hard]);
+      const control=new AbortController();
+      const done=()=>{
+        prior.removeEventListener('abort',done);
+        hard.removeEventListener('abort',done);
+        control.abort(prior.aborted?prior.reason:hard.reason);
+      };
+      if(prior.aborted || hard.aborted)done();
+      else for(const input of [prior,hard])input.addEventListener('abort',done,{once:true});
+      return control.signal;
+    }
+  };
+}
+// END shared media reliability
+
 // Supplementary cost controls for sites without a daily upstream ledger.
 // No URLs, tokens, network addresses or account keys are stored in D1.
 function mediaDispatch(request, env, site, provider, ctx) {
@@ -2355,7 +2466,7 @@ function mediaDispatch(request, env, site, provider, ctx) {
     if (secret && provider !== 'tikwm') {
       const enc = new TextEncoder();
       const hmac = await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
-      const input = ['media-v1',provider,route,request.headers.get('cf-connecting-ip'),candidate];
+      const input = ['media-v1',provider,route,request.headers.get('cf-connecting-ip'),candidate,request.headers.get('X-Jx-Renew') || ''];
       const digest = await crypto.subtle.sign('HMAC',hmac,enc.encode(JSON.stringify(input)));
       key = 'op:' + btoa(String.fromCharCode(...new Uint8Array(digest)));
       const row = await db.prepare('INSERT INTO media_guard(k,exp) SELECT ?,? WHERE NOT EXISTS ' +
@@ -2368,9 +2479,9 @@ function mediaDispatch(request, env, site, provider, ctx) {
     if (key) return { protectedStatus:409, retryAt:now+30000, reason:'duplicate' };
   }
   return async function dispatch(url, init = {}, inspect) {
-    if (!db?.prepare) {
+    if (site==='balance' || !db?.prepare) {
       const response = await fetch(url,init);
-      if (inspect) await inspect(response);
+      if (inspect) await inspect(response,await response.clone().json().catch(()=>null));
       return response;
     }
     const path = new URL(url).pathname;
@@ -2394,15 +2505,39 @@ function mediaDispatch(request, env, site, provider, ctx) {
         blocked,{ retry:Math.max(1,Math.ceil((blocked.retryAt-Date.now())/1000)) });
     }
     init.signal?.throwIfAborted?.();
-    const [response] = await Promise.all([fetch(url,init),count(provider)]);
+    const began=Date.now();
+    let response, cost=null, ok=false;
+    const metric = provider==='redfox' ? (path.endsWith('/queryWorkDetail')?'rf_detail':'rf_media') : provider;
+    try {
+      [response] = await Promise.all([fetch(url,init),count(provider)]);
+    } catch(e) {
+      mediaSample(env,ctx,site,metric,false,began);
+      throw e;
+    }
     let pause = [401,402,429].includes(response.status);
     try {
-      if (inspect) await inspect(response);
+      if (provider === 'redfox') {
+        const text=await response.clone().text().catch(()=>null);
+        let payload;
+        try {payload=JSON.parse(text);} catch {}
+        const field=env.REDFOX_RECEIPT_FIELD;
+        if(typeof field==='string' && field && text && payload) {
+          try { cost=readCharge(text,payload,field,1000000); } catch {}
+        }
+        if (inspect) await inspect(response,payload);
+        const code=Number(payload?.code ?? 0);
+        pause ||= [401,402,429,4001,3106,3107].includes(code);
+        ok=response.ok && !!payload && [0,2000].includes(code);
+      } else {
+        if (inspect) await inspect(response);
+        ok=response.ok;
+      }
       return response;
     } catch (e) {
       pause ||= ['auth','balance','rate_limit'].includes(e.reason);
       throw e;
     } finally {
+      mediaSample(env,ctx,site,metric,ok,began,cost);
       if (pause) {
         const seconds = Math.min(300,Math.max(60,Number(response.headers.get('retry-after')) || 0));
         try {
@@ -2414,7 +2549,7 @@ function mediaDispatch(request, env, site, provider, ctx) {
   };
 }
 
-function redfoxClient(request, env, site, input, ctx) {
+function redfoxClient(request, env, site, input, ctx, clock = mediaDeadline(32000)) {
   const dispatch = mediaDispatch(request, env, site === 'xhs' ? 'xiaohongshu' : site, 'redfox', ctx);
   const owner = crypto.randomUUID();
   const seen = new Set();
@@ -2455,9 +2590,8 @@ function redfoxClient(request, env, site, input, ctx) {
       if (seen.has(candidate)) throw new Error('重复候选链接');
       seen.add(candidate);
       try {
-        return await dispatch(url, { ...init, redirect: 'manual' }, async response => {
+        return await dispatch(url, { ...init, signal:clock.signal(init.signal), redirect: 'manual' }, async (response,payload) => {
           const receivedAt = Date.now();
-          const payload = await response.clone().json().catch(() => null);
           checkUpstream(response.status, payload, receivedAt);
         });
       } catch (error) {

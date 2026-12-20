@@ -215,24 +215,267 @@
     } catch { /* Telemetry cannot block saving. */ }
   }
 
+  // Explicit opt-in. Video chunks are staged only in the
+  // user's origin. The IndexedDB key hashes the entire URL; no URL is stored.
+  const diskPart = 4 * 1024 * 1024;
+  const diskLife = 86400000;
+  function canStream() {
+    return typeof window.showSaveFilePicker === 'function' && window.isSecureContext &&
+      typeof indexedDB !== 'undefined' && typeof navigator.locks?.request === 'function';
+  }
+  function diskDB() {
+    return new Promise((resolve,reject)=>{
+      const open=indexedDB.open('jx-transfer-v1',1);
+      open.onupgradeneeded=()=>{
+        open.result.createObjectStore('meta');
+        open.result.createObjectStore('data');
+      };
+      open.onsuccess=()=>resolve(open.result);
+      open.onerror=()=>reject(open.error);
+    });
+  }
+  function diskTxn(db,mode,act) {
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['meta','data'],mode);
+      const result=act(tx.objectStore('meta'),tx.objectStore('data'));
+      tx.oncomplete=()=>resolve(result?.result);
+      tx.onabort=()=>reject(tx.error);
+    });
+  }
+  const eraseDisk=(db,key)=>diskTxn(db,'readwrite',(m,d)=>{
+    m.delete(key);
+    d.delete(IDBKeyRange.bound([key,0],[key,Number.MAX_SAFE_INTEGER]));
+  });
+  async function diskKey(href) {
+    const u=new URL(href,location.href);
+    u.hash='';
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(u.href));
+    return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+  }
+  async function sweepDisk() {
+    let db;
+    try {
+      if(!canStream() || !indexedDB.databases || !(await indexedDB.databases()).some(x=>x.name==='jx-transfer-v1'))return;
+      db=await diskDB();
+      const keys=await diskTxn(db,'readonly',m=>m.getAllKeys());
+      for(const key of keys) await navigator.locks.request('jx:'+key,{ifAvailable:true},async lock=>{
+        if(!lock) return;
+        const m=await diskTxn(db,'readonly',table=>table.get(key));
+        if(m && m.until<=Date.now()) await eraseDisk(db,key);
+      });
+    } catch {} finally {db?.close();}
+  }
+  if(canStream()) sweepDisk();
+  async function streamFile(href,handle,signal,onProgress) {
+    const key=await diskKey(href);
+    return navigator.locks.request('jx:'+key,{ifAvailable:true},async lock=>{
+      if(!lock) throw new Error('同一文件正在其他标签页下载');
+      const db=await diskDB();
+      let writer;
+      try {
+        let meta=await diskTxn(db,'readonly',m=>m.get(key));
+        if(meta?.until<=Date.now()){await eraseDisk(db,key);meta=null;}
+        let offset=meta?.bytes||0;
+        let failures=0;
+        // Validate the previous version even if staging had already finished.
+        let validated=false;
+        while(!validated || offset<meta.total) {
+          signal.throwIfAborted();
+          const pos=meta && offset===meta.total ? 0 : offset;
+          const end=meta ? Math.min(meta.total-1,pos+diskPart-1) : diskPart-1;
+          const ctrl=new AbortController();
+          const stop=()=>ctrl.abort();
+          signal.addEventListener('abort',stop,{once:true});
+          const timer=setTimeout(stop,45000);
+          let res;
+          try {
+            const headers={Range:'bytes='+pos+'-'+end};
+            if(meta)headers['If-Range']=meta.tag;
+            res=await fetch(href,{signal:ctrl.signal,headers,credentials:'same-origin',referrerPolicy:'no-referrer',cache:'no-store'});
+            const tag=res.headers.get('etag'),mime=(res.headers.get('content-type')||'').split(';')[0].toLowerCase();
+            const range=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get('content-range')||'');
+            const total=Number(range?.[3]);
+            const same=meta && meta.tag===tag && meta.total===total && meta.mime===mime && meta.target===await diskKey(res.url||href);
+            if([401,403,410].includes(res.status)) {
+              window.JxParseFetch?.invalidate?.(true);
+              throw new Error('下载链接已过期，请刷新解析结果');
+            }
+            if(res.status>=500)throw new TypeError('视频源暂不可用');
+            if(res.status!==206 || !strong(tag) || !range || !Number.isSafeInteger(total) || total<1024 ||
+               Number(range[1])!==pos || Number(range[2])!==Math.min(total-1,end) ||
+               !/^(video\/|application\/(?:octet-stream|mp4)$|binary\/octet-stream$)/.test(mime) ||
+               !/^identity$/i.test(res.headers.get('content-encoding')||'identity') || (meta && !same)) {
+              if(meta && (res.status===200 || res.status===206))await eraseDisk(db,key);
+              throw new Error(meta?'文件版本或分段已变化，请重新开始':'视频源不支持安全续传，请使用浏览器下载');
+            }
+            if(offset===total){ validated=true; break; }
+            const size=Number(range[2])-pos+1;
+            const reader=res.body.getReader();
+            const part=new Uint8Array(size);
+            let n=0;
+            try {
+              while(true) {
+                const chunk=await reader.read();
+                if(chunk.done)break;
+                if(n+chunk.value.length>size)throw new Error('分段长度超出范围');
+                part.set(chunk.value,n);n+=chunk.value.length;
+                onProgress(pos+n,total);
+              }
+            } finally {reader.cancel().catch(()=>{});}
+            if(n!==size)throw new TypeError('连接中断');
+            if(!pos && /^\s*[<{\[]/.test(new TextDecoder().decode(part.subarray(0,64))))throw new Error('返回的不是视频');
+            const next={bytes:pos+size,total,tag,mime,target:await diskKey(res.url||href),until:Date.now()+diskLife};
+            await diskTxn(db,'readwrite',(m,d)=>{d.put(part,[key,pos]);m.put(next,key);});
+            meta=next; offset=next.bytes; failures=0; validated=true;
+          } catch(e) {
+            if(signal.aborted || !(e instanceof TypeError || e.name==='AbortError') || ++failures>2)throw e;
+            report('retry');
+            await new Promise(r=>setTimeout(r,500*failures));
+          } finally {
+            clearTimeout(timer); signal.removeEventListener('abort',stop);
+            ctrl.abort();res?.body?.cancel().catch(()=>{});
+          }
+        }
+        signal.throwIfAborted();
+        writer=await handle.createWritable();
+        for(let pos=0;pos<meta.total;pos+=diskPart) {
+          signal.throwIfAborted();
+          const chunk=await diskTxn(db,'readonly',(m,d)=>d.get([key,pos]));
+          if(chunk?.length!==Math.min(diskPart,meta.total-pos))throw new Error('本地分段不完整，请重新开始');
+          await writer.write(chunk);
+        }
+        signal.throwIfAborted();
+        await writer.close();writer=null;
+        await eraseDisk(db,key).catch(()=>{});
+        return meta.total;
+      } finally {if(writer)await writer.abort().catch(()=>{});db.close();}
+    });
+  }
+  function diskChoice(ui,href,name) {
+    if(!canStream())return false;
+    ui.title.textContent='大视频保存方式';
+    ui.info.textContent='可续传模式会在本机暂存分段，24 小时内可用原链接继续，过期分段下次访问时清理。请预留约两倍文件空间。';
+    ui.file.hidden=ui.share.hidden=ui.discard.hidden=false;
+    ui.file.textContent='用浏览器直接下载';
+    ui.file.onclick=()=>{ report('native'); link(href,name); };
+    ui.discard.textContent='清除本地分段';
+    ui.discard.onclick=async()=>{
+      try {
+        const key=await diskKey(href);
+        await navigator.locks.request('jx:'+key,{ifAvailable:true},async lock=>{
+          if(!lock) throw new Error();
+          const db=await diskDB();try {await eraseDisk(db,key);} finally {db.close();}
+        });
+        ui.info.textContent='本地分段已清除。';
+      }catch{ui.info.textContent='请先停止其他标签页的下载再清除。';}
+    };
+    ui.share.textContent='保存到磁盘（可续传）';
+    ui.close.textContent='关闭';
+    ui.share.onclick=async()=>{
+      if(current!==ui || ui.share.disabled)return;
+      ui.share.disabled=true;
+      let handle;
+      try {handle=await window.showSaveFilePicker({suggestedName:name});}
+      catch {ui.share.disabled=false;return;}
+      if(current!==ui)return;
+      const start=Date.now();
+      ui.title.textContent='正在接收视频';
+      ui.file.hidden=ui.share.hidden=ui.discard.hidden=true;
+      ui.close.textContent='暂停并保留';
+      ui.info.textContent='每完成 4 MiB 保留一个分段。请保持此页打开。';
+      try {
+        const total=await streamFile(href,handle,ui.controller.signal,(n,t)=>{
+          paint(ui,n,t);if(n===t)ui.title.textContent='正在写入文件';
+        });
+        report('disk_done',Date.now()-start);report('task_ready',Date.now()-start);
+        ui.title.textContent='已写入磁盘';ui.pct.textContent='100%';ui.meter.value=100;
+        ui.info.textContent=bytes(total)+' · '+name;
+      } catch(e){
+        const cancelled=ui.controller.signal.aborted;
+        report(cancelled?'task_cancel':'task_failed',Date.now()-start);
+        if(cancelled)return;
+        ui.title.textContent='保存未完成';
+        ui.info.textContent=e.name==='QuotaExceededError'?'本地空间不足，请清除分段或直接下载。':e.message;
+        ui.file.hidden=ui.share.hidden=ui.discard.hidden=ui.share.disabled=false;
+        ui.share.textContent='重试或继续保存';
+      } finally {ui.close.textContent='关闭';}
+    };
+    return true;
+  }
+  function large(href,name) {
+    if(!canStream())return false;
+    const url=new URL(href,location.href);
+    if(!['https:','http:'].includes(url.protocol) || url.username || url.password)return false;
+    reset();return diskChoice(dialog(),url.href,name);
+  }
+  function taskResult(kind,start) {
+    report('task_'+kind,Date.now()-start);
+  }
   async function readVideo(href, signal, progress, options = {}) {
     const started = Date.now();
     try {
       const blob = await fetchVideo(href,signal,progress,options);
       report(blob ? 'ready' : 'native', Date.now()-started);
+      if(blob && typeof recovery!=='undefined' && recovery?.expired) {
+        recovery.expired=false;
+        recoveryButton?.remove();
+        recoveryButton=undefined;
+      }
+      if(!options.grouped && blob) taskResult('ready',started);
       return blob;
     } catch (error) {
-      if (!signal.aborted) window.JxParseFetch?.invalidate?.();
+      if (!signal.aborted) window.JxParseFetch?.invalidate?.(error.message==='expired');
+      if (!options.grouped) taskResult(signal.aborted?'cancel':'failed',started);
       report(signal.aborted ? 'cancel' : 'failed', Date.now()-started);
       throw error;
     }
   }
 
+  // BEGIN parse reuse
   // One exact input in this document only. No storage, credentials, verification
   // headers, failure receipts or quota responses are replayed.
-  let recent;
-  function invalidate() { clearTimeout(recent?.timer); recent = undefined; }
-  window.addEventListener('pagehide', invalidate);
+  let recent, recovery, recoveryButton;
+  const inputBox=()=>document.getElementById?.('urlInput') || document.getElementById?.('linkInput') || document.getElementById?.('input');
+  const parseButton=()=>document.getElementById?.('parseBtn') || document.getElementById?.('btnParse') || document.getElementById?.('goBtn');
+  function clearRecovery(){
+    clearTimeout(recovery?.timer);
+    recovery?.box?.removeEventListener?.('input',clearRecovery);
+    recovery=undefined;
+    recoveryButton?.remove();
+    recoveryButton=undefined;
+  }
+  function invalidate(expired=false) {
+    clearTimeout(recent?.timer);
+    recent=undefined;
+    if(!expired || !recovery || recovery.until<=Date.now())return;
+    recovery.expired=true;
+    const button=parseButton();
+    const box=inputBox();
+    if(!button || recoveryButton || !box || recovery.value!==box.value)return;
+    box.addEventListener?.('input',clearRecovery,{once:true});
+    recovery.box=box;
+    const notice=recoveryButton=document.createElement('button');
+    notice.className='btn';notice.type='button';
+    notice.textContent='下载地址失效，刷新原任务（一次免扣本站次数）';
+    notice.onclick=()=>{
+      if(!recovery || recovery.until<=Date.now() || recovery.value!==inputBox()?.value) {
+        clearRecovery();return;
+      }
+      if(button.disabled)return;
+      current?.dismiss();button.click();
+    };
+    button.after(notice);
+  }
+  window.addEventListener('pagehide',()=>{invalidate();clearRecovery();});
+  function statusHint() {
+    const button=parseButton();
+    if(!button)return ()=>{};
+    const tip=document.createElement('span');
+    tip.setAttribute('role','status');
+    const first=setTimeout(()=>{tip.textContent='正在等待视频源响应，请勿重复提交。';button.after(tip);},5500);
+    const second=setTimeout(()=>{tip.textContent='本次解析耗时较长，超时后会自动结束。';},18000);
+    return ()=>{clearTimeout(first);clearTimeout(second);tip.remove();};
+  }
   function waitForResult(promise, signal) {
     if (!signal) return promise;
     return new Promise((resolve,reject) => {
@@ -247,6 +490,7 @@
     const input = method === 'POST' ? JSON.parse(init.body).url : url;
     const key = JSON.stringify([method,url,input]);
     const previous = recent;
+    if(recovery && (recovery.key!==key || recovery.until<=Date.now()))clearRecovery();
     if (previous && previous.key === key && !previous.signal?.aborted &&
         (!previous.expires || previous.expires > Date.now())) {
       const reuse = !!previous.expires;
@@ -259,10 +503,17 @@
     }
     invalidate();
     let finish;
+    const renewal=recovery?.expired && recovery.key===key ? recovery.id : null;
+    const headers={...init.headers,'X-Jx-Task':'1'};
+    if(renewal)headers['X-Jx-Renew']=renewal;
+    clearRecovery();
+    const hide=statusHint();
+    const value=inputBox()?.value;
     const current = recent = {key,signal:init.signal,result:new Promise(resolve => { finish = resolve; })};
     let saved;
     try {
-      const response = await fetch(url,init);
+      const response = await fetch(url,{...init,headers});
+      if(response.headers?.get?.('X-Jx-Refreshed')==='1') report('renewed');
       if (response.status !== 200 || !/application\/json/i.test(response.headers.get('content-type') || '') ||
           Number(response.headers.get('content-length')) > 262144) return response;
       const reader = response.clone().body?.getReader();
@@ -284,21 +535,30 @@
            (j.ok === undefined && Array.isArray(j.items) && j.items.length));
         if (good && recent === current && !init.signal?.aborted) {
           saved = raw;
-          current.expires = Date.now() + 20000;
-          current.timer = setTimeout(() => { if (recent === current) invalidate(); },20000);
+          const ttl=Math.min(65000,86400000-((Date.now()+28800000)%86400000));
+          current.expires = Date.now() + ttl;
+          const id=response.headers.get('X-Jx-Renew');
+          const valid=Math.min(3600000,Number(response.headers.get('X-Jx-Valid-For'))-2000);
+          if(!renewal && id && valid>0) {
+            recovery={key,id,value,until:Date.now()+valid,timer:setTimeout(clearRecovery,valid)};
+          }
+          current.timer = setTimeout(() => { if (recent === current) invalidate(); },ttl);
         }
       } catch { /* Keep the original response for site-specific error handling. */ }
       return response;
     } finally {
+      hide();
       if (!saved && recent === current) invalidate();
       finish(saved);
     }
   }
   window.JxParseFetch = Object.assign(parseFetch,{invalidate});
 
+  // END parse reuse
   async function fetchVideo(href, signal, progress, options = {}) {
     const parallel = Number.isSafeInteger(options.size) && options.size >= 12 * 1048576 &&
-      options.size <= limit && strong(options.etag) && !navigator.connection?.saveData &&
+      options.size <= limit && strong(options.etag) && !navigator.connection?.saveData && !['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType) &&
+      !(navigator.connection?.downlink>0 && navigator.connection.downlink<2) &&
       new URL(href, location.href).origin === new URL(location.href).origin;
     let total = parallel ? options.size : 0, tag = parallel ? options.etag : null;
     let received = 0, nextPaint = 0, type, resource, stopped = false;
@@ -335,7 +595,7 @@
           cache:options.cache || 'default'
         });
         if (ctrl.signal.aborted) throw new Error('下载超时');
-        if (res.status === 410) throw new Error('expired');
+        if ([401,403,410].includes(res.status)) throw new Error('expired');
         if (start && res.url !== resource) throw new Error('视频地址已变化，请重新下载');
         const mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
         if (!res.body?.getReader || (mime && !mime.startsWith('video/') &&
@@ -440,7 +700,7 @@
   }
 
   async function transfer(ui, href, name, options) {
-    const blob = await readVideo(href, ui.controller.signal, (n,total)=>paint(ui,n,total), options);
+    const blob = await readVideo(href, ui.controller.signal, (n,total)=>paint(ui,n,total), {...options,grouped:true});
     if (!blob) return null;
     const extension = {'video/webm': '.webm', 'video/quicktime': '.mov'}[blob.type];
     return new File([blob], extension ? name.replace(/\.mp4$/i, extension) : name, {type:blob.type});
@@ -448,7 +708,9 @@
 
   async function run(ui, urls, name, options, key) {
     const original = urls[0];
+    const started=Date.now();
     if (options.size > limit) {
+      if(diskChoice(ui,original,name))return;
       report('native');
       return fallback(ui, original, name, true, true);
     }
@@ -457,15 +719,21 @@
       try {
         file = await transfer(ui, url, name, url === original ? options : {});
       } catch {
-        if (current !== ui) return;
+        if (current !== ui) return taskResult('cancel',started);
         continue;
       }
-      if (current !== ui) return;
-      if (!file) return fallback(ui, url, name, true, false);
+      if (current !== ui) return taskResult('cancel',started);
+      if (!file) return diskChoice(ui,url,name) || fallback(ui, url, name, true, false);
+      taskResult('ready',started);
       remember(key, file, options);
       return ready(ui, file, options.share, reset);
     }
+    taskResult('failed',started);
     fallback(ui, original, name, false, false);
+    if (options.reparse) ui.info.append(document.createElement('br'), options.reparse);
+    if (typeof recoveryButton!=='undefined' && recoveryButton) {
+      ui.info.textContent='地址已过期，关闭此窗口后可在解析按钮旁刷新原任务。';
+    }
     ui.share.hidden = false;
     ui.share.textContent = '重试下载';
     ui.share.onclick = () => {
@@ -504,5 +772,5 @@
     return true;
   }
 
-  window.JxVideoSave = {start, present, reopen, reset, readVideo, report};
+  window.JxVideoSave = {start, present, reopen, reset, readVideo, report, large, taskResult};
 })();

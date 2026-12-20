@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="/skins.css">
 <link rel="stylesheet" href="/coast.css">
 <script src="/skins.js?v=perf1"></script>
-<script defer src="/video-save.js?v=6"></script>
+<script defer src="/video-save.js?v=8"></script>
 <script defer fetchpriority="high" src="/coast.js?v=perf1"></script>
 <script id="jx-device">
 // 防滥用设备 ID：首次访问时在本机浏览器生成一个随机 UUID，解析时放在请求头 X-Device-Id
@@ -355,7 +355,7 @@ var deviceId = (function(){
     var controller = new AbortController();
     if (videoOptions && window.JxVideoSave?.readVideo) {
       var cancel = cancelRead = function(){ controller.abort(); };
-      try { return await window.JxVideoSave.readVideo(url, controller.signal, onProgress, videoOptions); }
+      try { return await window.JxVideoSave.readVideo(url, controller.signal, onProgress, {...videoOptions,grouped:true}); }
       finally { if (cancelRead === cancel) cancelRead = null; }
     }
     var reader, res, timer, complete = false;
@@ -497,6 +497,7 @@ var deviceId = (function(){
     var urls = Array.from(new Set([url].concat(altUrls || [])));
     var key = JSON.stringify([urls, filename]);
     if (_pendingFile && pendingKey === key) return window.__saveFile();
+    var taskStarted=Date.now();
     var idx = 0;
     var errLog = [];
     var version = changeMedia();
@@ -504,6 +505,7 @@ var deviceId = (function(){
 
     function tryNext(){
       if(idx >= urls.length){
+        window.JxVideoSave?.taskResult?.('failed',taskStarted);
         resetParseBtn();
         hideDlProg();
         window._dyDebugUrls = urls;
@@ -525,13 +527,14 @@ var deviceId = (function(){
         if (version !== mediaVersion) return;
         if (!blob) {
           hideDlProg(); resetParseBtn();
-          nativeDownload(u, curName);
+          if(!window.JxVideoSave?.large?.(dlProxy(u,curName),curName)) nativeDownload(u, curName);
           return;
         }
         hideDlProg();
         resetParseBtn();
         pendingKey = key;
         __hkSave(blob, filename);
+        window.JxVideoSave?.taskResult?.('ready',taskStarted);
       }).catch(function(e){
         if (version !== mediaVersion) return;
         errLog.push('地址' + idx + ' (' + shortUrl + '): ' + (e.message || '网络错误'));
@@ -654,6 +657,7 @@ var deviceId = (function(){
         if (size === null && window.JxVideoSave?.start(d.videos.map(function(u){ return dlProxy(u, name); }), name, {trigger:dlBtn})) return;
         if(size === null || size > BIG_DL){
           // 大文件或组件不可用时交给浏览器
+          if (window.JxVideoSave?.large?.(dlProxy(d.videos[0],name),name)) return;
           window.JxVideoSave?.report?.('native');
           nativeDownload(d.videos[0], name);
           return;
@@ -856,7 +860,7 @@ var deviceId = (function(){
     const attempt = quotaSync.begin();
     var reusedParse = false;
     return (globalThis.JxParseFetch || fetch)(apiUrl, { signal: attempt.signal, headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() } })
-      .then(function(r){ reusedParse = !!r.headers.get('X-Jx-Reuse'); return r.text().then(function(t){
+      .then(function(r){ reusedParse = !!(r.headers.get('X-Jx-Reuse') || r.headers.get('X-Jx-Refreshed')); return r.text().then(function(t){
         var ct = r.headers.get('content-type') || '';
         if(!/json/i.test(ct)) throw new Error('服务异常（HTTP ' + r.status + '），请稍后重试');
         const data = JSON.parse(t);
@@ -959,7 +963,7 @@ const quotaSync = (() => {
   }
 
   // 短链最多 5 跳 × 12 秒，最多 3 个 RedFox 候选 × 25 秒，视频并行探测 5 秒。
-  const parseTimeoutMs = 170000;
+  const parseTimeoutMs = 55000;
 
   // 仅在本地校验和人机验证通过后创建。读完响应体之前，结算结果仍未知。
   function begin(controller = new AbortController()) {
