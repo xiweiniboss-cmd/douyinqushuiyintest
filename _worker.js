@@ -776,51 +776,55 @@ async function parseShareViaRedFox(shareText, apiKey, debug) {
 
 // 探测每个候选视频地址的大小（Range: bytes=0-0，从 Content-Range 读总长；不支持 Range 时退回 Content-Length）
 const MAX_SANE_VIDEO_BYTES = 500 * 1024 * 1024;
-// 仅用于排序和展示。超时保留候选，大小未知交给浏览器原生下载。
+// 探测结果仅供排序、展示和选路，下载端仍须验证实际响应。
 const PROBE_TIMEOUT_MS = 1800;
-async function probeSize(url) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
+async function probeSize(url, signal) {
   try {
     const resp = await fetchAllowedHops(url, {
       method: 'GET',
-      headers: { ...DL_HEADERS, Range: 'bytes=0-0' },
-      signal: ctrl.signal,
+      headers: { ...DL_HEADERS, Range: 'bytes=0-0', 'Accept-Encoding': 'identity' },
+      signal,
     }, (h) => hostMatches(h, DL_HOSTS));
     if (!resp) return null;
-    let size = null;
-    const cr = /\/(\d+)\s*$/.exec(resp.headers.get('content-range') || '');
-    if (resp.status === 206 && cr) size = Number(cr[1]);
-    else if (resp.status === 200) {
-      const cl = Number(resp.headers.get('content-length'));
-      if (cl > 0) size = cl;
-    }
-    try { if (resp.body) await resp.body.cancel(); } catch {}
-    return Number.isFinite(size) && size > 0 ? size : null;
+    await resp.body?.cancel().catch(()=>{});
+    if (/html|json/i.test(resp.headers.get('content-type') || '') ||
+        (resp.headers.get('content-encoding') || 'identity') !== 'identity') return null;
+    const cr = /^bytes 0-0\/(\d+)$/.exec(resp.headers.get('content-range') || '');
+    const size = resp.status === 206 && cr ? Number(cr[1]) :
+      resp.status === 200 ? Number(resp.headers.get('content-length')) : 0;
+    if (!Number.isSafeInteger(size) || size <= 0) return null;
+    return { size, etag: resp.status === 206 ? resp.headers.get('etag') : null };
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
-// 返回 { videos, sizes, oversize }：大小正常（< 上限）的排前面，其余保持原顺序；探测失败不影响原顺序
+
+// 按原顺序选首个正常大小的地址。确定首选后不等慢备用源，未测完的仍可在下载时尝试。
 async function rankVideosBySize(videos) {
   if (!Array.isArray(videos) || !videos.length) return { videos: videos || [], sizes: [], oversize: false };
-  let sizes;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
+  const sizes = videos.map(() => null);
   try {
-    sizes = await Promise.all(videos.map((v) => probeSize(v).catch(() => null)));
-  } catch {
-    sizes = videos.map(() => null);
+    for (let start = 0; start < videos.length && !ctrl.signal.aborted; start += 3) {
+      const probes = videos.slice(start, start + 3).map(url => probeSize(url, ctrl.signal));
+      for (const [offset, probe] of probes.entries()) {
+        const info = await probe;
+        if (!info) continue;
+        const i = start + offset;
+        sizes[i] = info.size;
+        if (info.size < MAX_SANE_VIDEO_BYTES) {
+          const order = [i, ...videos.map((_, j) => j).filter(j => j !== i)];
+          return { videos: order.map(j => videos[j]), sizes: order.map(j => sizes[j]),
+            etag: info.etag, oversize: false };
+        }
+      }
+    }
+    return { videos, sizes, oversize: sizes[0] >= MAX_SANE_VIDEO_BYTES };
+  } finally {
+    clearTimeout(timer);
+    ctrl.abort();
   }
-  const idx = videos.map((_, i) => i);
-  const sane = (i) => sizes[i] !== null && sizes[i] < MAX_SANE_VIDEO_BYTES;
-  const ordered = [...idx.filter(sane), ...idx.filter((i) => !sane(i))];
-  const first = ordered[0];
-  return {
-    videos: ordered.map((i) => videos[i]),
-    sizes: ordered.map((i) => sizes[i]),
-    oversize: sizes[first] !== null && sizes[first] >= MAX_SANE_VIDEO_BYTES,
-  };
 }
 
 // ---------- 解析 ----------
@@ -890,6 +894,7 @@ async function handleParse(request, env, ctx) {
         const ranked = await rankVideosBySize(result.videos);
         result.videos = ranked.videos;
         result.sizes = ranked.sizes;
+        result.videoETag = ranked.etag || null;
         result.oversize = ranked.oversize;
       } catch {}
       // 预览卡片（allfeedback「解析记录」）：封面 / 标题 / 类型。图文没有封面时用第一张图
@@ -944,7 +949,10 @@ async function handleDl(request) {
     // 转发客户端的 Range（视频拖进度条、iOS Safari 播放都靠它）；格式不对的 Range 直接忽略
     const upHeaders = { ...DL_HEADERS };
     const range = request.headers.get('Range') || '';
-    if (/^bytes=\d*-\d*(,\s*\d*-\d*)*$/.test(range)) upHeaders.Range = range;
+    if (/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) upHeaders.Range = range;
+    upHeaders['Accept-Encoding'] = 'identity';
+    const ifRange = request.headers.get('If-Range');
+    if (upHeaders.Range && ifRange && ifRange.length <= 512) upHeaders['If-Range'] = ifRange;
     // 手动跟随跳转，每一跳都重新校验 https + 域名白名单（以前默认 follow，只校验第一跳）
     const resp = await fetchAllowedHops(mediaUrl, {
       method: isHead ? 'HEAD' : 'GET',
@@ -953,18 +961,24 @@ async function handleDl(request) {
     }, (h) => hostMatches(h, DL_HOSTS));
     if (!resp) return json({ ok: false, error: '不支持的下载地址' }, 400);
     if (resp.status === 416) {
+      await resp.body?.cancel().catch(()=>{});
       const h416 = new Headers();
       const cr = resp.headers.get('content-range');
       if (cr) h416.set('Content-Range', cr);
       h416.set('Cache-Control', 'no-store');
       return new Response(null, { status: 416, headers: h416 });
     }
-    if (!resp.ok || (!resp.body && !isHead))
+    if (!resp.ok || (!resp.body && !isHead)) {
+      await resp?.body?.cancel().catch(()=>{});
       return json({ ok: false, error: '下载失败（HTTP ' + resp.status + '）' }, 502);
+    }
     const h = new Headers();
     h.set('Content-Type', resp.headers.get('content-type') || 'application/octet-stream');
     const len = resp.headers.get('content-length');
     if (len) h.set('Content-Length', len);
+    for (const key of ['etag', 'last-modified']) {
+      if (resp.headers.has(key)) h.set(key, resp.headers.get(key));
+    }
     const ar = resp.headers.get('accept-ranges');
     if (ar) h.set('Accept-Ranges', ar);
     let status = 200;
@@ -976,6 +990,9 @@ async function handleDl(request) {
     }
     h.set('Content-Disposition', contentDisposition(inline ? 'inline' : 'attachment', filename));
     h.set('Cache-Control', 'no-store');
+    if ((resp.headers.get('content-encoding') || 'identity').toLowerCase() !== 'identity') {
+      for (const key of ['etag','last-modified','content-length','accept-ranges']) h.delete(key);
+    }
     return new Response(isHead ? null : resp.body, { status, headers: h });
   } catch (e) {
     return json({ ok: false, error: '下载失败：' + (e.message || '网络错误') }, 502);

@@ -200,70 +200,155 @@
     if (requested) ui.file.click();
   }
 
-  async function transfer(ui, href, name) {
-    const controller = new AbortController();
-    let reader, res, doneReading = false;
-    const abort = () => {
-      if (controller.signal.aborted) return;
-      if (!doneReading) {
-        try { (reader || res?.body)?.cancel()?.catch(() => {}); } catch {}
-      }
-      controller.abort();
+  // A size probe is only a hint. Never join bytes across URLs or weak validators.
+  const strong = tag => tag && tag.length <= 512 && /^"[\x21\x23-\x7e]+"$/.test(tag);
+  async function readVideo(href, signal, progress, options = {}) {
+    const parallel = Number.isSafeInteger(options.size) && options.size >= 12 * 1048576 &&
+      options.size <= limit && strong(options.etag) && !navigator.connection?.saveData &&
+      new URL(href, location.href).origin === new URL(location.href).origin;
+    let total = parallel ? options.size : 0, tag = parallel ? options.etag : null;
+    let received = 0, nextPaint = 0, type, resource, stopped = false;
+    const active = new Set();
+    const stop = () => {
+      stopped = true;
+      for (const close of active) close();
     };
-    const signal = ui.controller.signal;
-    signal.addEventListener('abort', abort, {once: true});
-    let timer, nextPaint = 0;
-    const arm = () => {
-      clearTimeout(timer);
-      timer = setTimeout(abort, 45000);
-    };
-    try {
-      arm();
-      res = await fetch(href, {
-        signal: controller.signal, credentials: 'same-origin', referrerPolicy: 'no-referrer'
-      });
-      if (controller.signal.aborted) throw new Error('Cancelled');
-      const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      if (res.status !== 200 || res.headers.has('content-range') || !res.body?.getReader ||
-          (type && !type.startsWith('video/') && !['application/octet-stream','binary/octet-stream','application/mp4'].includes(type))) {
-        throw new Error('Invalid response');
-      }
-      const encoding = res.headers.get('content-encoding');
-      const length = encoding && encoding !== 'identity' ? null : res.headers.get('content-length');
-      const total = Number(length);
-      if (length !== null && !(total > 0)) throw new Error('Invalid length');
-      if (total > limit) return null;
-      paint(ui, 0, total);
-      reader = res.body.getReader();
-      const chunks = [];
-      let received = 0;
-      for (;;) {
-        const {value, done} = await reader.read();
-        if (controller.signal.aborted) throw new Error('Cancelled');
-        if (done) { doneReading = true; break; }
-        received += value.byteLength;
-        if (received > limit) return null;
-        if (total && received > total) throw new Error('Length mismatch');
-        chunks.push(value);
-        if (Date.now() >= nextPaint) {
-          arm();
-          nextPaint = Date.now() + 80;
-          paint(ui, received, total);
+    signal.addEventListener('abort', stop, {once:true});
+
+    // Each connection owns its idle timeout, including the wait for headers.
+    async function open(start, end) {
+      if (signal.aborted || stopped) throw new Error('下载已取消');
+      const ctrl = new AbortController();
+      let res, reader, timer, done = false;
+      function close() {
+        clearTimeout(timer);
+        active.delete(close);
+        if (!done && !ctrl.signal.aborted) {
+          try { (reader || res?.body)?.cancel()?.catch(()=>{}); } catch {}
         }
+        ctrl.abort();
       }
-      if (received < 1024 || (total && received !== total)) throw new Error('Incomplete');
-      const mime = type.startsWith('video/') ? type : 'video/mp4';
-      const extension = {'video/webm': '.webm', 'video/quicktime': '.mov'}[mime];
-      const file = new File(chunks, extension ? name.replace(/\.mp4$/i, extension) : name, {type: mime});
-      if (/^\s*[<{\[]/.test(await file.slice(0, 64).text())) throw new Error('Invalid media');
-      if (controller.signal.aborted) throw new Error('Cancelled');
-      return file;
-    } finally {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', abort);
-      abort();
-      reader?.releaseLock();
+      function arm() {
+        clearTimeout(timer);
+        timer = setTimeout(close, options.timeout || 45000);
+      }
+      active.add(close);
+      try {
+        arm();
+        const headers = end ? {Range:'bytes=' + start + '-' + (end-1), 'If-Range':tag} : {};
+        res = await fetch(href, {
+          headers, signal:ctrl.signal, credentials:'same-origin', referrerPolicy:'no-referrer',
+          cache:options.cache || 'default'
+        });
+        if (ctrl.signal.aborted) throw new Error('下载超时');
+        if (res.status === 410) throw new Error('expired');
+        if (start && res.url !== resource) throw new Error('视频地址已变化，请重新下载');
+        const mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        if (!res.body?.getReader || (mime && !mime.startsWith('video/') &&
+            !['application/octet-stream','binary/octet-stream','application/mp4'].includes(mime)) ||
+            (options.accept && !options.accept(mime))) throw new Error('返回的不是视频');
+        const encoded = (res.headers.get('content-encoding') || 'identity').toLowerCase() !== 'identity';
+        const length = encoded ? null : res.headers.get('content-length');
+        const etag = res.headers.get('etag');
+        if (length !== null && (!/^\d+$/.test(length) || !Number.isSafeInteger(+length) || +length <= 0))
+          throw new Error('文件长度无效');
+        if (end && res.status === 206) {
+          const expected = 'bytes ' + start + '-' + (end-1) + '/' + total;
+          if (encoded || res.headers.get('content-range') !== expected || etag !== tag ||
+              (length !== null && +length !== end-start) || (type !== undefined && mime !== type))
+            throw new Error('视频版本或分段范围已变化，请重新下载');
+        } else if (start === 0 && res.status === 200 && !res.headers.has('content-range')) {
+          // A server ignoring the initial Range can still deliver one complete body.
+          total = Number(length);
+          tag = !encoded && strong(etag) && res.headers.get('accept-ranges') !== 'none' ? etag : null;
+        } else {
+          throw new Error('下载响应不完整（HTTP ' + res.status + '）');
+        }
+        if (!start) { type = mime; resource = res.url; }
+        return {
+          ranged:res.status === 206,
+          async drain(chunks, from, until) {
+            reader = res.body.getReader();
+            let pos = from, nextArm = 0;
+            try {
+              for (;;) {
+                let part;
+                try { part = await reader.read(); }
+                catch (error) {
+                  if (stopped || !until || pos === until) throw error;
+                  return pos;
+                }
+                if (stopped) throw new Error('下载已取消');
+                if (ctrl.signal.aborted) {
+                  if (!until || pos === until) throw new Error('下载超时');
+                  return pos;
+                }
+                if (part.done) { done = true; return pos; }
+                const n = part.value.byteLength;
+                if (!n) continue;
+                if (received + n > limit && res.status === 200) return null;
+                if (until && pos + n > until) throw new Error('视频长度超出范围');
+                chunks.push(part.value);
+                received += n;
+                pos += n;
+                const now = Date.now();
+                if (now >= nextArm) { arm(); nextArm = now + 80; }
+                if (now >= nextPaint || received === total) {
+                  nextPaint = now + 80;
+                  progress(received, total);
+                }
+              }
+            } finally {
+              close();
+              reader.releaseLock();
+            }
+          }
+        };
+      } catch (error) {
+        close();
+        throw error;
+      }
     }
+
+    // Half-open byte intervals. One recovery per interval, only after actual progress.
+    async function segment(start, end, connection) {
+      const chunks = [];
+      const part = connection || await open(start, end);
+      const pos = await part.drain(chunks, start, end);
+      if (pos === null) return null;
+      if (end && pos < end) {
+        if (!tag || pos <= start) throw new Error('视频下载不完整');
+        const retry = await open(pos, end);
+        if (await retry.drain(chunks, pos, end) !== end) throw new Error('视频续传不完整');
+      }
+      return chunks;
+    }
+
+    try {
+      const split = Math.ceil(total / 3);
+      const first = await open(0, split);
+      if (total > limit) return null;
+      progress(0, total);
+      const chunks = first.ranged ? (await Promise.all([
+        segment(0, split, first), segment(split, 2 * split), segment(2 * split, total)
+      ])).flat() : await segment(0, total, first);
+      if (!chunks) return null;
+      if (received < 1024 || (total && received !== total)) throw new Error('视频下载不完整');
+      const blob = new Blob(chunks, {type:type.startsWith('video/') ? type : 'video/mp4'});
+      if (/^\s*[<{\[]/.test(await blob.slice(0, 64).text())) throw new Error('返回的不是视频');
+      if (signal.aborted) throw new Error('下载已取消');
+      return blob;
+    } finally {
+      signal.removeEventListener('abort', stop);
+      stop();
+    }
+  }
+
+  async function transfer(ui, href, name, options) {
+    const blob = await readVideo(href, ui.controller.signal, (n,total)=>paint(ui,n,total), options);
+    if (!blob) return null;
+    const extension = {'video/webm': '.webm', 'video/quicktime': '.mov'}[blob.type];
+    return new File([blob], extension ? name.replace(/\.mp4$/i, extension) : name, {type:blob.type});
   }
 
   async function run(ui, urls, name, options, key) {
@@ -272,7 +357,7 @@
     for (const url of urls) {
       let file;
       try {
-        file = await transfer(ui, url, name);
+        file = await transfer(ui, url, name, url === original ? options : {});
       } catch {
         if (current !== ui) return;
         continue;
@@ -321,5 +406,5 @@
     return true;
   }
 
-  window.JxVideoSave = {start, present, reopen, reset};
+  window.JxVideoSave = {start, present, reopen, reset, readVideo};
 })();

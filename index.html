@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="/skins.css">
 <link rel="stylesheet" href="/coast.css">
 <script src="/skins.js?v=perf1"></script>
-<script defer src="/video-save.js?v=2"></script>
+<script defer src="/video-save.js?v=3"></script>
 <script defer fetchpriority="high" src="/coast.js?v=perf1"></script>
 <script id="jx-device">
 // 防滥用设备 ID：首次访问时在本机浏览器生成一个随机 UUID，解析时放在请求头 X-Device-Id
@@ -350,9 +350,14 @@ var deviceId = (function(){
   }
   window.addEventListener('pagehide', clearMedia);
 
-  async function fetchBlobProgress(url, onProgress, fetchOpts){
+  async function fetchBlobProgress(url, onProgress, fetchOpts, videoOptions){
     if (typeof AbortController === 'undefined') return null;
     var controller = new AbortController();
+    if (videoOptions && window.JxVideoSave?.readVideo) {
+      var cancel = cancelRead = function(){ controller.abort(); };
+      try { return await window.JxVideoSave.readVideo(url, controller.signal, onProgress, videoOptions); }
+      finally { if (cancelRead === cancel) cancelRead = null; }
+    }
     var reader, res, timer, complete = false;
     function stop(){
       if (controller.signal.aborted) return;
@@ -407,7 +412,7 @@ var deviceId = (function(){
     }
   }
   // 苹果设备优先显示保存弹窗。组件未加载时保留原有分享和手动保存路径。
-  var _pendingFile = null;
+  var _pendingFile = null, pendingKey = null;
   function __hkMime(name, t){
     if (/\.m4a$/i.test(name)) return 'audio/mp4';
     if (/\.mp4$/i.test(name)) return 'video/mp4';
@@ -430,7 +435,7 @@ var deviceId = (function(){
     btn.style.display = 'block';
     btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
-  function __hkHideBtn(){ _pendingFile = null; var b = document.getElementById('saveBtn'); if (b) b.style.display = 'none'; }
+  function __hkHideBtn(){ pendingKey = _pendingFile = null; var b = document.getElementById('saveBtn'); if (b) b.style.display = 'none'; }
   function __hkSaveFile(file, fromTap){
     if (!fromTap) __hkShowBtn(file);
     function discard(){ if (_pendingFile === file) __hkHideBtn(); }
@@ -484,8 +489,10 @@ var deviceId = (function(){
     setTimeout(function(){ document.body.removeChild(a); }, 2000);
     $('dlSent').style.display = 'block';
   }
-  function downloadFile(url, filename, altUrls){
-    var urls = [url].concat(altUrls || []);
+  function downloadFile(url, filename, altUrls, hint){
+    var urls = Array.from(new Set([url].concat(altUrls || [])));
+    var key = JSON.stringify([urls, filename]);
+    if (_pendingFile && pendingKey === key) return window.__saveFile();
     var idx = 0;
     var errLog = [];
     var version = changeMedia();
@@ -510,7 +517,7 @@ var deviceId = (function(){
       var shortUrl = u.length > 60 ? u.substring(0, 60) + '...' : u;
       resetDlProg();
       if(urls.length > 1) document.getElementById('dlProgTxt').textContent = '正在连接地址' + idx + '/' + urls.length + '…';
-      fetchBlobProgress(dlProxy(u, curName), setDlProg).then(function(blob){
+      fetchBlobProgress(dlProxy(u, curName), setDlProg, null, idx === 1 && hint || {}).then(function(blob){
         if (version !== mediaVersion) return;
         if (!blob) {
           hideDlProg(); resetParseBtn();
@@ -519,6 +526,7 @@ var deviceId = (function(){
         }
         hideDlProg();
         resetParseBtn();
+        pendingKey = key;
         __hkSave(blob, filename);
       }).catch(function(e){
         if (version !== mediaVersion) return;
@@ -645,7 +653,7 @@ var deviceId = (function(){
           nativeDownload(d.videos[0], name);
           return;
         }
-        downloadFile(d.videos[0], name, d.videos.slice(1));
+        downloadFile(d.videos[0], name, d.videos.slice(1), {size:size, etag:d.videoETag});
       };
     } else if(d.images && d.images.length){
       var grid = document.createElement('div');
