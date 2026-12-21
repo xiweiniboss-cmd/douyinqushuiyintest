@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="/skins.css">
 <link rel="stylesheet" href="/coast.css">
 <script src="/skins.js?v=perf1"></script>
-<script defer src="/video-save.js?v=8"></script>
+<script defer src="/video-save.js?v=9"></script>
 <script defer fetchpriority="high" src="/coast.js?v=perf1"></script>
 <script id="jx-device">
 // 防滥用设备 ID：首次访问时在本机浏览器生成一个随机 UUID，解析时放在请求头 X-Device-Id
@@ -280,7 +280,7 @@ var deviceId = (function(){
     hideError();
     if(navigator.clipboard && navigator.clipboard.readText){
       navigator.clipboard.readText().then(function(t){
-        if(t && t.trim()){ urlInput.value = t.trim(); }
+        if(t && t.trim()){ urlInput.value = t.trim(); globalThis.JxParseFetch?.edited?.(); }
         else showError('剪贴板是空的，请先去抖音 App 复制分享链接');
       }).catch(function(){
         showError('无法读取剪贴板，请手动长按输入框粘贴（iPhone 请允许 Safari 访问剪贴板）');
@@ -743,7 +743,7 @@ var deviceId = (function(){
       return scriptP;
     }
     function make(boxId){
-      var wid = null, waiters = [];
+      var wid = null, waiters = [], generation = 0;
       function flush(ok, val){ var w = waiters; waiters = []; w.forEach(function(f){ ok ? f[0](val) : f[1](val); }); }
       // 取一个可用 token：需要时渲染组件并等验证完成；后端没配公钥时返回 ''
       function token(){
@@ -759,11 +759,13 @@ var deviceId = (function(){
                 if (!box) { fail(new Error('人机验证组件加载失败，请刷新页面重试')); return; }
                 box.style.display = '';
                 try {
+                  var epoch = ++generation;
                   wid = turnstile.render(box, {
                     sitekey: k, theme: ['paper','rossi'].includes(document.documentElement.dataset.skin) ? 'light' : 'dark', language: 'zh-cn',
-                    callback: function(t){ flush(true, t); },
-                    'error-callback': function(){ flush(false, new Error('人机验证出错，请再点一次')); return true; },
-                    'expired-callback': function(){ try { turnstile.reset(wid); } catch (e) {} }
+                    callback: function(t){ if (epoch === generation) flush(true, t); },
+                    'error-callback': function(){ if (epoch === generation) flush(false, new Error('人机验证出错，请再点一次')); return true; },
+                    'expired-callback': function(){ if (epoch === generation) flush(false, new Error('人机验证已过期，请重试')); },
+                    'timeout-callback': function(){ if (epoch === generation) flush(false, new Error('人机验证已超时，请重试')); }
                   });
                 } catch (e) { fail(new Error('人机验证组件加载失败，请刷新页面重试')); return; }
               } else {
@@ -779,6 +781,8 @@ var deviceId = (function(){
       // token 只能用一次：请求发出后重置，下次会重新验证（通常无感自动完成）
       function used(){ if (wid !== null) { try { turnstile.reset(wid); } catch (e) {} } }
       function remove(){
+        generation++;
+        waiters = [];
         if (wid === null) return;
         try { turnstile.remove(wid); } catch (e) {}
         wid = null;
@@ -849,8 +853,11 @@ var deviceId = (function(){
     resultBox.style.display = 'none';
     if(!text){ showError('请先粘贴抖音分享链接'); return; }
     if (parseBtn.disabled) return;
+    const op = globalThis.JxParseFetch?.begin?.(text);
+    if (op === null) return;
     setParseBtn('人机验证中…', true);
     JxTsParse.token().then(function(tsToken){
+    if (op && !op.current()) { resetParseBtn(); JxTsParse.remove(); return; }
     setParseBtn('解析中…', true);
     loading.style.display = 'block';
     var apiUrl = '/api/parse?url=' + encodeURIComponent(text);
@@ -859,7 +866,7 @@ var deviceId = (function(){
     if (tsToken) headers['X-Turnstile-Token'] = tsToken;
     const attempt = quotaSync.begin();
     var reusedParse = false;
-    return (globalThis.JxParseFetch || fetch)(apiUrl, { signal: attempt.signal, headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() } })
+    return (op ? op.fetch : fetch)(apiUrl, { signal: attempt.signal, headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() } })
       .then(function(r){ reusedParse = !!(r.headers.get('X-Jx-Reuse') || r.headers.get('X-Jx-Refreshed')); return r.text().then(function(t){
         var ct = r.headers.get('content-type') || '';
         if(!/json/i.test(ct)) throw new Error('服务异常（HTTP ' + r.status + '），请稍后重试');
@@ -871,6 +878,7 @@ var deviceId = (function(){
         loading.style.display = 'none';
         resetParseBtn();
         if(!data.ok) throw new Error(data.error || '解析失败');
+        if (op && !op.current()) return;
         renderResult(data);
         try { if (window.JiexiHistory) window.JiexiHistory.add({ url: text, title: data.title, cover: data.cover || (data.images && data.images[0]) || '' }); } catch(e){}
         window.showOriginalWork(text, data);
@@ -889,9 +897,10 @@ var deviceId = (function(){
         showError('解析失败：' + msg);
       }).finally(function(){ attempt.finish(); JxTsParse.remove(); });
     }, function(e){
+      JxTsParse.remove();
       resetParseBtn();
       showError(String((e && e.message) || '人机验证未完成，请再点一次'));
-    });
+    }).finally(function(){ op?.finish(); });
   };
 })();
 
