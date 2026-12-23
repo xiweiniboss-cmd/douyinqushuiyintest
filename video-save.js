@@ -5,7 +5,7 @@
   // Load after HTML parsing so the download UI never blocks the first render.
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = '/video-save.css?v=1';
+  sheet.href = '/video-save.css?v=2';
   document.head.append(sheet);
   const apple = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -72,7 +72,7 @@
         <strong id="jx-video-title">正在下载视频</strong>
         <span class="jx-pct"></span>
       </div>
-      <progress aria-label="视频下载进度" max="100"></progress>
+      <div class="jx-track"><div class="jx-fill" role="progressbar" aria-label="视频下载进度"></div></div>
       <div class="jx-size"></div>
       <div id="jx-video-info" role="status">正在连接视频源…</div>
       <button type="button" class="jx-share" hidden>保存视频</button>
@@ -81,13 +81,14 @@
       <button type="button" class="jx-close">取消下载</button>`;
     const get = selector => box.querySelector(selector);
     const ui = {
-      box, title: get('strong'), pct: get('.jx-pct'), meter: get('progress'),
+      box, title: get('strong'), pct: get('.jx-pct'), track: get('.jx-track'), meter: get('.jx-fill'),
       size: get('.jx-size'), info: get('#jx-video-info'), share: get('.jx-share'),
       file: get('.jx-file'), discard: get('.jx-discard'), close: get('.jx-close'), controller: new AbortController()
     };
     function dismiss() {
       if (current !== ui) return;
       current = null;
+      clearTimeout(exits.get(ui.meter));
       ui.controller.abort();
       if (box.open && box.close) box.close();
       box.remove();
@@ -104,13 +105,43 @@
     return ui;
   }
 
+  // A missing total is indeterminate. Only a validated file can reach 100.
+  // Inline bars stay visible for the last step without delaying save/share.
+  const exits = new WeakMap();
+  function progress(bar, pct, hide) {
+    if (exits.has(bar)) {
+      clearTimeout(exits.get(bar));
+      exits.delete(bar);
+    }
+    const arriving = pct === 100 && bar.style.width && bar.style.width !== '100%' &&
+      document.documentElement?.dataset.skin === 'closure' &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (arriving) {
+      // On fast transfers the last byte count can be ahead of the painted width.
+      const far = bar.offsetWidth < bar.parentElement.clientWidth * .6;
+      bar.setAttribute('data-arriving', far ? 'long' : 'short');
+    } else bar.removeAttribute('data-arriving');
+    if (pct == null) bar.removeAttribute('aria-valuenow');
+    else bar.setAttribute('aria-valuenow', pct);
+    bar.style.width = (pct ?? 0) + '%';
+    if (!arriving) {
+      hide?.();
+      return;
+    }
+    exits.set(bar, setTimeout(() => {
+      exits.delete(bar);
+      bar.removeAttribute('data-arriving');
+      hide?.();
+    }, 950));
+  }
+
   function paint(ui, n, total) {
     if (total > 0) {
       const pct = Math.min(99, Math.floor(n * 100 / total));
-      ui.meter.value = pct;
+      progress(ui.meter, pct);
       ui.pct.textContent = pct + '%';
     } else {
-      ui.meter.removeAttribute('value');
+      progress(ui.meter, null);
       ui.pct.textContent = '';
     }
     ui.size.textContent = '已接收 ' + bytes(n) + (total ? ' / ' + bytes(total) : '');
@@ -127,7 +158,7 @@
       };
     }
     ui.title.textContent = '视频下载完成';
-    ui.meter.value = 100;
+    progress(ui.meter, 100);
     ui.pct.textContent = '100%';
     ui.size.textContent = bytes(file.size) + ' · ' + file.name;
     ui.close.textContent = '关闭';
@@ -192,7 +223,7 @@
 
   function fallback(ui, href, name, large, requested) {
     ui.title.textContent = large ? '使用浏览器下载' : '无法在站内下载';
-    ui.meter.hidden = true;
+    ui.track.hidden = true;
     ui.pct.textContent = '';
     ui.size.textContent = large ? '视频超过 100 MB，改用浏览器以节省内存。' : '无法读取完整视频，可重试或打开原链接。';
     ui.info.textContent = (requested ? '已请求下载。' : '') + '请在浏览器下载列表查看进度。' +
@@ -356,6 +387,7 @@
   function diskChoice(ui,href,name) {
     const notify = ui.notify || captureDownload();
     if(!canStream())return false;
+    ui.track.hidden = true;
     ui.title.textContent='大视频保存方式';
     ui.info.textContent='可续传模式会在本机暂存分段，24 小时内可用原链接继续，过期分段下次访问时清理。请预留约两倍文件空间。';
     ui.file.hidden=ui.share.hidden=ui.discard.hidden=false;
@@ -382,6 +414,8 @@
       catch {ui.share.disabled=false;return;}
       if(current!==ui)return;
       const start=Date.now();
+      ui.track.hidden = false;
+      paint(ui, 0, 0);
       ui.title.textContent='正在接收视频';
       ui.file.hidden=ui.share.hidden=ui.discard.hidden=true;
       ui.close.textContent='暂停并保留';
@@ -392,12 +426,13 @@
         },notify);
         notify?.('ready');
         report('disk_done',Date.now()-start);report('task_ready',Date.now()-start);
-        ui.title.textContent='已写入磁盘';ui.pct.textContent='100%';ui.meter.value=100;
+        ui.title.textContent='已写入磁盘';ui.pct.textContent='100%';progress(ui.meter, 100);
         ui.info.textContent=bytes(total)+' · '+name;
       } catch(e){
         const cancelled=ui.controller.signal.aborted;
         report(cancelled?'task_cancel':'task_failed',Date.now()-start);
         if(cancelled)return;
+        ui.track.hidden = true;
         ui.title.textContent='保存未完成';
         ui.info.textContent=e.name==='QuotaExceededError'?'本地空间不足，请清除分段或直接下载。':e.message;
         ui.file.hidden=ui.share.hidden=ui.discard.hidden=ui.share.disabled=false;
@@ -869,6 +904,7 @@
     for (const url of urls) {
       let file;
       try {
+        progress(ui.meter, null);
         file = await transfer(ui, url, name, url === original ? options : {});
       } catch {
         if (current !== ui) return taskResult('cancel',started);
@@ -925,5 +961,5 @@
     return true;
   }
 
-  window.JxVideoSave = {start, present, reopen, reset, readVideo, report, large, taskResult};
+  window.JxVideoSave = {start, present, reopen, reset, readVideo, report, large, taskResult, progress};
 })();

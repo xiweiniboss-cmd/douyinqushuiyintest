@@ -26,7 +26,97 @@
 #jx-video-save .jx-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 #jx-video-save strong { color: inherit; font: 700 20px/1.4 system-ui, sans-serif; }
 #jx-video-save .jx-pct { font-size: 18px; font-weight: 650; color: var(--jx-accent); }
-#jx-video-save progress { display: block; width: 100%; height: 8px; margin: 16px 0 9px; accent-color: var(--jx-accent); }
+:where(#jx-video-save) .jx-track { margin: 16px 0 9px; }
+.jx-track, .dlprog .track.jx-track, .sheet .jx-track {
+  --jx-stream: linear-gradient(100deg, #146e9d, #008780 60%, #11b59d);
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  height: 12px;
+  border-radius: 12px;
+  overflow: visible;
+  background: #8ca4b539;
+  box-shadow: inset 0 0 0 1px #7092aa30;
+}
+.jx-track > .jx-fill {
+  position: relative;
+  display: block;
+  width: 0;
+  height: 100%;
+  overflow: visible;
+  border-radius: inherit;
+  background: var(--jx-stream);
+  transition: width .24s linear;
+}
+@starting-style {
+  .jx-track > .jx-fill:not([aria-valuenow="100"]) { width: 0 !important; }
+}
+/* Two independently moving layers of light on the filled part. */
+.jx-track > .jx-fill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 9px 4px, white 1.2px, transparent 1.9px) 0 0 / 53px 100%,
+    radial-gradient(ellipse 5px 1.1px at 33px 8px, #ffffffcf, transparent) 0 0 / 53px 100%,
+    radial-gradient(circle at 43px 5px, #a7ffffbb 1px, transparent 2px) 0 0 / 79px 100%,
+    radial-gradient(circle at 20px 9px, #d2ffffb5 .8px, transparent 1.5px) 0 0 / 79px 100%,
+    linear-gradient(110deg, transparent 32%, #ffffff38 49%, transparent 64%) 0 0 / 158px 100%;
+  animation: jx-flow 1.7s linear infinite;
+}
+@keyframes jx-flow {
+  to { background-position: 159px 0, 159px 0, 79px 0, 79px 0, 158px 0; }
+}
+.jx-track > .jx-fill:not([aria-valuenow])::before {
+  width: 100cqw;
+  background-color: #398dba55;
+}
+.jx-track > .jx-fill[aria-valuenow="100"]::before { animation: none; opacity: 0; transition: opacity .3s .45s; }
+:root[data-skin="closure"] .jx-track {
+  --jx-stream: linear-gradient(105deg, #7841e7, #7368ff 46%, #13d9ee 94%, #8bfff4);
+  background: #57558a40;
+  box-shadow: inset 0 0 0 1px #9389de60;
+}
+:root[data-skin="closure"] .jx-track:not([hidden]) {
+  margin-top: 88px;
+}
+:root[data-skin="closure"] .jx-track > .jx-fill {
+  box-shadow: 0 1px 8px #6c7aff55;
+}
+:root[data-skin="closure"] .jx-track > .jx-fill::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  width: 60px;
+  height: 72px;
+  bottom: calc(100% - 1px);
+  left: 100%;
+  left: clamp(16px, 100%, 100cqw - 16px);
+  margin-left: -30px;
+  background: url("/closure-walk.svg") no-repeat 0 0 / 800% 100%;
+  filter: drop-shadow(0 0 1px #bbfbff) drop-shadow(0 2px 2px #231b573d);
+  animation: jx-stride .68s steps(8) infinite;
+}
+/* Background percentages use the difference between frame and sheet widths. */
+@keyframes jx-stride { to { background-position-x: calc(800% / 7); } }
+.jx-track > .jx-fill[data-arriving="long"] { transition-duration: .68s; }
+:root[data-skin="closure"] .jx-fill[data-arriving]::after {
+  animation: jx-stride .68s steps(8) 2, jx-depart .2s .32s forwards;
+}
+:root[data-skin="closure"] .jx-fill[data-arriving="long"]::after { animation-delay: 0s, .7s; }
+@keyframes jx-depart { to { opacity: 0; transform: translateY(-5px); } }
+:root[data-skin="closure"] .jx-fill[aria-valuenow="100"]:not([data-arriving])::after { content: none; }
+:root[data-skin="closure"] .jx-track:has(> [aria-valuenow="100"]:not([data-arriving])) { margin-top: 16px; transition: margin-top .22s ease-out; }
+.jx-track > .jx-fill[data-paused]::before,
+:root[data-skin="closure"] .jx-track > .jx-fill[data-paused]::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .jx-track, .jx-track > .jx-fill, .jx-track > .jx-fill::before, .jx-track > .jx-fill::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .jx-track > .jx-fill[aria-valuenow="100"]::after { display: none; }
+}
 #jx-video-save .jx-size { color: var(--jx-muted); font-size: 13px; overflow-wrap: anywhere; }
 #jx-video-save .jx-pct, #jx-video-save .jx-size { font-variant-numeric: tabular-nums; }
 #jx-video-info { margin: 14px 0 18px; }

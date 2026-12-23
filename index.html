@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="/skins.css">
 <link rel="stylesheet" href="/coast.css">
 <script src="/skins.js?v=perf1"></script>
-<script defer src="/video-save.js?v=9"></script>
+<script defer src="/video-save.js?v=10"></script>
 <script defer fetchpriority="high" src="/coast.js?v=perf1"></script>
 <script id="jx-device">
 // 防滥用设备 ID：首次访问时在本机浏览器生成一个随机 UUID，解析时放在请求头 X-Device-Id
@@ -219,7 +219,7 @@ function jxParseHeaders(h) {
     <div class="sizenote" id="sizeNote" style="display:none" role="status"></div>
     <button type="button" class="btn" id="dlBtn" style="display:none">下载无水印视频</button>
     <div class="dlprog" id="dlProg">
-      <div class="track"><div class="bar" id="dlProgBar"></div></div>
+      <div class="track jx-track"><div class="bar jx-fill" role="progressbar" aria-label="下载进度" id="dlProgBar"></div></div>
       <div class="txt" id="dlProgTxt" aria-live="polite">准备下载</div>
     </div>
     <div class="hint" id="dlSent" style="display:none" role="status">已交给浏览器下载，请在下载列表查看进度。iPhone 可在「文件」中打开视频，点分享 → 存储视频。</div>
@@ -459,25 +459,33 @@ var deviceId = (function(){
   }
   window.__saveFile = function(){ if (_pendingFile) __hkSaveFile(_pendingFile, true); };
   function fmtMB(b){ return (b/1048576).toFixed(1) + ' MB'; }
+  function drawDlProg(pct, hide){
+    var bar = document.getElementById('dlProgBar');
+    if (window.JxVideoSave?.progress) window.JxVideoSave.progress(bar, pct, hide);
+    else {
+      bar.style.width = (pct || 0) + '%';
+      if (hide) hide();
+    }
+  }
+  function completeDlProg(){
+    document.getElementById('dlProgTxt').textContent = '下载完成 100%';
+    drawDlProg(100, hideDlProg);
+  }
   function setDlProg(received, total){
     var wrap = document.getElementById('dlProg');
-    var bar = document.getElementById('dlProgBar');
     var txt = document.getElementById('dlProgTxt');
     wrap.style.display = 'block';
     if(total > 0){
       var pct = Math.min(99, Math.floor(received / total * 100));
-      bar.style.width = pct + '%';
-      bar.style.opacity = '';
+      drawDlProg(pct);
       txt.textContent = '下载中 ' + pct + '%（' + fmtMB(received) + ' / ' + fmtMB(total) + '）';
     }else{
-      bar.style.width = '0%';
-      bar.style.opacity = '.4';
+      drawDlProg(null);
       txt.textContent = '下载中，已接收 ' + fmtMB(received) + '…';
     }
   }
   function resetDlProg(){
-    var bar = document.getElementById('dlProgBar');
-    bar.style.width = '0%'; bar.style.opacity = '';
+    drawDlProg(null);
     document.getElementById('dlProgTxt').textContent = '准备下载…';
     var progress = document.getElementById('dlProg');
     progress.style.display = 'block';
@@ -530,10 +538,10 @@ var deviceId = (function(){
           if(!window.JxVideoSave?.large?.(dlProxy(u,curName),curName)) nativeDownload(u, curName);
           return;
         }
-        hideDlProg();
         resetParseBtn();
         pendingKey = key;
         __hkSave(blob, filename);
+        completeDlProg();
         window.JxVideoSave?.taskResult?.('ready',taskStarted);
       }).catch(function(e){
         if (version !== mediaVersion) return;

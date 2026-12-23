@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 144" width="960" height="144" stroke="#100e2a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Eight 120 × 144 poses. The planted boot traverses the ground while the
+       other flexes back, passes under the coat and swings forward. -->
+  <defs>
+    <linearGradient id="hair" x2=".35" y2="1">
+      <stop stop-color="#46589e"/><stop offset=".38" stop-color="#191d4b"/><stop offset="1" stop-color="#303974"/>
+    </linearGradient>
+    <linearGradient id="iris" x2="0" y2="1">
+      <stop stop-color="#1d1940"/><stop offset="1" stop-color="#ff4368"/>
+    </linearGradient>
+    <g id="tail">
+      <path fill="#293565" d="M36 27C23 -1 4 15 7 42Q13 74 2 78Q22 83 21 49Q19 19 30 33Z"/>
+      <path fill="#5976b9" stroke="none" d="M9 31Q11 63 19 56Q19 67 10 73Q15 63 9 31"/>
+      <path fill="#27224c" d="M26 30Q22 21 32 6L42 21Z"/>
+      <path d="M29 23L32 12" stroke="#7860c0" stroke-width="2"/>
+    </g>
+    <g id="head">
+      <path fill="url(#hair)" d="M27 81Q16 73 19 45C22 2 84 -4 100 32Q112 60 91 78L47 84L32 74L32 81Z"/>
+      <path fill="#ffdae2" d="M89 58Q114 43 101 62L91 68M44 55Q18 46 32 63L43 69"/>
+      <path fill="#ffebe9" d="M42 37Q77 18 96 38Q110 76 75 80Q38 84 42 37Z"/>
+      <path fill="#ffa4b7" stroke="none" d="M48 68q4 -5 13 -1q-4 6 -13 1M89 65q5 -4 9 -2q-4 6 -9 2"/>
+      <path fill="#fa7996" stroke="#d74a72" stroke-width="1.6" d="M71 68Q76 66 81 67C81 77 73 78 71 68Z"/>
+      <g id="eye">
+        <ellipse fill="white" stroke="none" cx="62" cy="56" rx="9" ry="11"/>
+        <ellipse fill="url(#iris)" stroke-width="1.5" cx="64" cy="56" rx="6.4" ry="9"/>
+        <path fill="none" stroke-width="4" d="M52 53Q58 38 70 49"/>
+        <circle fill="white" stroke="none" cx="62" cy="52" r="3.3"/>
+        <circle fill="#91eaff" stroke="none" cx="66" cy="59" r="1.9"/>
+      </g>
+      <use xlink:href="#eye" transform="translate(39 -2) scale(.78 1)"/>
+      <path fill="url(#hair)" d="M27 57Q15 61 22 39C26 5 66 -1 83 15Q105 18 104 52Q94 46 90 35L73 54L70 47L65 51L54 36Q38 68 55 76Q31 81 31 48Z"/>
+      <path fill="#5369a5" stroke="none" d="M25 38Q31 10 64 13Q44 14 25 38M34 47Q36 69 49 74Q33 74 34 47M89 20Q101 24 101 41Z"/>
+      <path fill="#72eeff" stroke="#296eb6" stroke-width="1.5" d="M50 22Q68 29 84 21L83 27Q68 34 52 28ZM44 19L48 21L49 26L45 24ZM87 19L90 17L89 22L86 25Z"/>
+      <path fill="none" stroke-width="3" d="M55 39L62 41M84 40L89 37"/>
+      <path fill="none" stroke="#eb345d" stroke-width="5" d="M40 73q-12 3 -4 9q-9 6 0 10q-5 6 2 8"/>
+    </g>
+    <g id="leg">
+      <path fill="#ffd0d9" d="M-6 0H6V20H-6Z"/>
+      <path fill="#362b53" d="M-9 15H8L10 23Q22 23 19 31Q10 35 -8 32Z"/>
+      <path fill="#db3153" d="M-9 14H8V20H-9Z"/>
+      <path stroke="#7098ca" stroke-width="2" d="M-6 29Q5 32 16 29M3 23L9 26M3 26L9 23"/>
+    </g>
+    <g id="coat">
+      <path fill="#252348" d="M37 85L32 111L20 118L16 114L25 114L31 86Z"/>
+      <path fill="#393866" d="M39 78Q28 86 30 111L52 118L59 109L63 116L86 110L78 79Z"/>
+      <path stroke="#5273be" stroke-width="4" d="M41 89L38 111"/>
+      <path fill="#ccd5ee" d="M54 77L58 108H72L78 77Z"/>
+      <path stroke-width="5" d="M64 82L65 109"/>
+      <path fill="#cf264d" d="M39 73Q55 85 78 73L82 82L64 91L32 83Z"/>
+      <path fill="#ffcf66" stroke-width="2" d="M62 84H71V91H62Z"/>
+    </g>
+    <g id="board">
+      <path fill="#ffdcdf" d="M87 87Q86 75 95 74Q105 74 102 86Z"/>
+      <path fill="#55a9ee" d="M79 84L111 79L104 109L72 115Z"/>
+      <path fill="#c8f8ff" stroke-width="2" d="M88 80L102 78L100 85L86 87Z"/>
+      <path stroke="#e1faff" stroke-width="2.5" d="M87 93L102 90M86 99L97 97"/>
+      <path fill="#514e81" d="M48 82C25 78 22 104 41 108Q61 111 76 103L73 88L53 91Z"/>
+      <path fill="#161731" d="M32 88L49 95L71 91L72 98L48 101L30 95Z"/>
+      <path fill="#ffe09a" stroke="#253367" stroke-width="4" d="M48 89Q55 85 57 93L48 103Q41 107 39 99Z"/>
+      <path fill="#fff" stroke="none" d="M47 93L52 90L48 100L43 102Z"/>
+      <path fill="#ffdcdf" d="M72 91Q83 85 84 98Q83 109 72 104Q66 100 72 91Z"/>
+    </g>
+    <g id="upper">
+      <use xlink:href="#tail" transform="translate(118 -2) scale(-.87 .94)"/>
+      <use xlink:href="#coat"/>
+      <use xlink:href="#head"/>
+    </g>
+    <g id="down">
+      <use xlink:href="#tail" transform="translate(7 0) rotate(6 30 25)"/>
+      <use xlink:href="#upper"/>
+      <use xlink:href="#board"/>
+    </g>
+    <g id="up">
+      <use xlink:href="#tail" transform="rotate(-6 30 25)"/>
+      <use xlink:href="#upper"/>
+      <use xlink:href="#board" transform="rotate(-5 45 90)"/>
+    </g>
+    <g id="mid">
+      <use xlink:href="#tail" x="2"/>
+      <use xlink:href="#upper"/>
+      <use xlink:href="#board" transform="rotate(-2 45 90)"/>
+    </g>
+  </defs>
+  <g transform="translate(0 2)">
+    <use xlink:href="#leg" transform="translate(65 109) rotate(-23)"/>
+    <use xlink:href="#leg" transform="translate(52 103) rotate(30)"/>
+    <use xlink:href="#mid"/>
+  </g>
+  <g transform="translate(120 4)">
+    <use xlink:href="#leg" transform="translate(65 104) rotate(-9)"/>
+    <use xlink:href="#leg" transform="translate(52 103) rotate(53)"/>
+    <use xlink:href="#down"/>
+  </g>
+  <g transform="translate(240 1)">
+    <use xlink:href="#leg" transform="translate(65 108) rotate(6)"/>
+    <use xlink:href="#leg" transform="translate(53 98) rotate(7)"/>
+    <use xlink:href="#up"/>
+  </g>
+  <g transform="translate(360)">
+    <use xlink:href="#leg" transform="translate(65 104) rotate(21)"/>
+    <use xlink:href="#leg" transform="translate(54 102) rotate(-29)"/>
+    <use xlink:href="#up"/>
+  </g>
+  <g transform="translate(480 2)">
+    <use xlink:href="#leg" transform="translate(65 103) rotate(30)"/>
+    <use xlink:href="#leg" transform="translate(52 109) rotate(-23)"/>
+    <use xlink:href="#mid"/>
+  </g>
+  <g transform="translate(600 4)">
+    <use xlink:href="#leg" transform="translate(65 103) rotate(53)"/>
+    <use xlink:href="#leg" transform="translate(52 104) rotate(-9)"/>
+    <use xlink:href="#down"/>
+  </g>
+  <g transform="translate(720 1)">
+    <use xlink:href="#leg" transform="translate(65 98) rotate(7)"/>
+    <use xlink:href="#leg" transform="translate(52 108) rotate(6)"/>
+    <use xlink:href="#up"/>
+  </g>
+  <g transform="translate(840)">
+    <use xlink:href="#leg" transform="translate(65 102) rotate(-29)"/>
+    <use xlink:href="#leg" transform="translate(52 104) rotate(21)"/>
+    <use xlink:href="#up"/>
+  </g>
+</svg>
