@@ -275,38 +275,57 @@ test('failure aborts all readers; a backup URL never inherits the old ETag or pa
   assert.equal(p.timers.size,0);
 });
 
-test('a new transfer owns the bar even during the previous closing animation', () => {
-  const p = page();
-  p.context.document.documentElement = {dataset:{skin:'closure'}};
-  const attrs = new Map();
-  const bar = {style:{}, offsetWidth:0, parentElement:{clientWidth:300},
-    setAttribute:(k,v)=>attrs.set(k,String(v)), removeAttribute:k=>attrs.delete(k)};
-  let hidden = false;
-  const hide = () => { hidden = true; };
-  p.api.progress(bar, null);
-  assert.equal(attrs.has('aria-valuenow'),false);
-  p.api.progress(bar, 100, hide);
-  assert.equal(attrs.get('data-arriving'),'long');
-  assert.equal(bar.style.width,'100%');
-  p.api.progress(bar, 42);
-  p.tick(1000);
-  assert.equal(hidden,false);
-  assert.equal(attrs.has('data-arriving'),false);
-  assert.equal(attrs.get('aria-valuenow'),'42');
-  bar.offsetWidth = 290;
-  p.api.progress(bar, 100, hide);
-  assert.equal(attrs.get('data-arriving'),'short');
-  assert.equal(hidden,false);
-  p.tick(1000);
-  assert.equal(hidden,true);
-  assert.equal(attrs.has('data-arriving'),false);
-});
+for (const skin of ['closure', 'rossi']) {
+  test(`${skin}: a new transfer takes over during the previous closing animation`, () => {
+    const p = page();
+    p.context.document.documentElement = {dataset:{skin}};
+    const attrs = new Map();
+    const bar = {style:{}, offsetWidth:0, parentElement:{clientWidth:300},
+      setAttribute:(k,v)=>attrs.set(k,String(v)), removeAttribute:k=>attrs.delete(k)};
+    let hidden = false;
+    const hide = () => { hidden = true; };
+    p.api.progress(bar, null);
+    assert.equal(attrs.has('aria-valuenow'),false);
+    p.api.progress(bar, 100, hide);
+    assert.equal(attrs.get('data-arriving'),'long');
+    assert.equal(bar.style.width,'100%');
+    p.api.progress(bar, 42);
+    p.tick(1000);
+    assert.equal(hidden,false);
+    assert.equal(attrs.has('data-arriving'),false);
+    assert.equal(attrs.get('aria-valuenow'),'42');
+    bar.offsetWidth = 290;
+    p.api.progress(bar, 100, hide);
+    assert.equal(attrs.get('data-arriving'),'short');
+    assert.equal(hidden,false);
+    p.tick(1000);
+    assert.equal(hidden,true);
+    assert.equal(attrs.has('data-arriving'),false);
+  });
+
+  test(`${skin}: closing and reopening a saved file does not replay the walk`, async () => {
+    const p = page(response());
+    p.context.document.documentElement = {dataset:{skin}};
+    p.api.start('/file','v.mp4');
+    const bar = p.boxes.at(-1).querySelector('.jx-fill');
+    Object.assign(bar, {offsetWidth:0, parentElement:{clientWidth:300}});
+    await flush();
+    assert.equal(p.timers.size,1);
+    p.click('close');
+    assert.equal(p.timers.size,0);
+    p.api.start('/file','v.mp4');
+    assert.equal(p.requests.length,1);
+    assert.equal(p.boxes.at(-1).querySelector('.jx-fill').style.width,'100%');
+    assert.equal(p.boxes.at(-1).querySelector('.jx-track').hidden,false);
+    assert.equal(p.timers.size,0);
+  });
+}
 
 test('other skins and reduced motion have no closing delay', () => {
   for (const skin of ['dark','paper','rossi','closure']) {
     const p = page();
     p.context.document.documentElement = {dataset:{skin}};
-    p.context.window.matchMedia = () => ({matches:skin==='closure'});
+    p.context.window.matchMedia = () => ({matches:skin==='closure' || skin==='rossi'});
     const bar = p.get('bar');
     let hidden = false;
     p.api.progress(bar, 12);

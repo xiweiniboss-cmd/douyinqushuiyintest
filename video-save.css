@@ -60,8 +60,8 @@
   background:
     radial-gradient(circle at 9px 4px, white 1.2px, transparent 1.9px) 0 0 / 53px 100%,
     radial-gradient(ellipse 5px 1.1px at 33px 8px, #ffffffcf, transparent) 0 0 / 53px 100%,
-    radial-gradient(circle at 43px 5px, #a7ffffbb 1px, transparent 2px) 0 0 / 79px 100%,
-    radial-gradient(circle at 20px 9px, #d2ffffb5 .8px, transparent 1.5px) 0 0 / 79px 100%,
+    radial-gradient(circle at 43px 5px, var(--jx-particle, #a7ffffbb) 1px, transparent 2px) 0 0 / 79px 100%,
+    radial-gradient(circle at 20px 9px, var(--jx-speck, #d2ffffb5) .8px, transparent 1.5px) 0 0 / 79px 100%,
     linear-gradient(110deg, transparent 32%, #ffffff38 49%, transparent 64%) 0 0 / 158px 100%;
   animation: jx-flow 1.7s linear infinite;
 }
@@ -70,46 +70,90 @@
 }
 .jx-track > .jx-fill:not([aria-valuenow])::before {
   width: 100cqw;
-  background-color: #398dba55;
+  background-color: var(--jx-haze, #398dba55);
 }
-.jx-track > .jx-fill[aria-valuenow="100"]::before { animation: none; opacity: 0; transition: opacity .3s .45s; }
+.jx-track > .jx-fill[aria-valuenow="100"]::before {
+  opacity: 0;
+  transition: opacity .2s var(--jx-fade-delay, .32s);
+}
+.jx-track > .jx-fill[aria-valuenow="100"]:not([data-arriving])::before { animation: none; }
 :root[data-skin="closure"] .jx-track {
   --jx-stream: linear-gradient(105deg, #7841e7, #7368ff 46%, #13d9ee 94%, #8bfff4);
   background: #57558a40;
   box-shadow: inset 0 0 0 1px #9389de60;
 }
-:root[data-skin="closure"] .jx-track:not([hidden]) {
-  margin-top: 88px;
-}
 :root[data-skin="closure"] .jx-track > .jx-fill {
   box-shadow: 0 1px 8px #6c7aff55;
 }
 :root[data-skin="closure"] .jx-track > .jx-fill::after {
+  --jx-frames: 8;
+  --jx-cycle: .68s;
+  background-image: url("/closure-walk.svg");
+  filter: drop-shadow(0 0 1px #bbfbff) drop-shadow(0 2px 2px #231b573d);
+}
+:root[data-skin="rossi"] #jx-video-save {
+  --jx-ink: var(--jx-text, #103861);
+  --jx-muted: #496583;
+  --jx-accent: var(--jx-primary, #df293b);
+  --jx-soft: #fff0f1;
+  border-color: #f4d8dd;
+}
+:root[data-skin="rossi"] .jx-track {
+  --jx-stream: linear-gradient(100deg, #ce1731, #f33847 53%, #ff5a63 80%, #ffacaf 94%, #fff);
+  --jx-particle: #ffc0c6;
+  --jx-speck: #ffe6e7;
+  --jx-haze: #fa6c7973;
+  background: linear-gradient(#ffe2e4, #fff6f6);
+  box-shadow: inset 0 0 0 1px #f7b7bd;
+}
+:root[data-skin="rossi"] .jx-track > .jx-fill {
+  box-shadow: inset 0 0 0 1px #db1e3645, 0 1px 7px #ee263d47;
+}
+:root[data-skin="rossi"] .jx-track > .jx-fill::after {
+  --jx-frames: 12;
+  --jx-cycle: .84s;
+  --jx-width: 65px;
+  --jx-edge: 18px;
+  background-image: url("/rossi-walk.svg");
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 2px 2px #8a18313d);
+}
+:root:is([data-skin="closure"], [data-skin="rossi"]) .jx-track:not([hidden]) {
+  margin-top: 88px;
+}
+:root:is([data-skin="closure"], [data-skin="rossi"]) .jx-track > .jx-fill::after {
   content: "";
   position: absolute;
   pointer-events: none;
-  width: 60px;
-  height: 72px;
+  width: var(--jx-width, 60px);
+  aspect-ratio: 5 / 6;
   bottom: calc(100% - 1px);
   left: 100%;
-  left: clamp(16px, 100%, 100cqw - 16px);
-  margin-left: -30px;
-  background: url("/closure-walk.svg") no-repeat 0 0 / 800% 100%;
-  filter: drop-shadow(0 0 1px #bbfbff) drop-shadow(0 2px 2px #231b573d);
-  animation: jx-stride .68s steps(8) infinite;
+  left: clamp(var(--jx-edge, 16px), 100%, 100cqw - var(--jx-edge, 16px));
+  margin-left: calc(var(--jx-width, 60px) / -2);
+  background-repeat: no-repeat;
+  background-size: calc(100% * var(--jx-frames)) 100%;
+  --jx-walk: jx-stride var(--jx-cycle) steps(var(--jx-frames)) infinite;
+  animation: var(--jx-walk);
 }
 /* Background percentages use the difference between frame and sheet widths. */
-@keyframes jx-stride { to { background-position-x: calc(800% / 7); } }
-.jx-track > .jx-fill[data-arriving="long"] { transition-duration: .68s; }
-:root[data-skin="closure"] .jx-fill[data-arriving]::after {
-  animation: jx-stride .68s steps(8) 2, jx-depart .2s .32s forwards;
+@keyframes jx-stride {
+  to { background-position-x: calc(100% * var(--jx-frames) / (var(--jx-frames) - 1)); }
 }
-:root[data-skin="closure"] .jx-fill[data-arriving="long"]::after { animation-delay: 0s, .7s; }
+.jx-track > .jx-fill[data-arriving="long"] {
+  --jx-fade-delay: .7s;
+  transition-duration: .68s;
+}
+:root:is([data-skin="closure"], [data-skin="rossi"]) .jx-track > .jx-fill[data-arriving]::after {
+  animation: var(--jx-walk), jx-depart .2s var(--jx-fade-delay, .32s) forwards;
+}
 @keyframes jx-depart { to { opacity: 0; transform: translateY(-5px); } }
-:root[data-skin="closure"] .jx-fill[aria-valuenow="100"]:not([data-arriving])::after { content: none; }
-:root[data-skin="closure"] .jx-track:has(> [aria-valuenow="100"]:not([data-arriving])) { margin-top: 16px; transition: margin-top .22s ease-out; }
+:root:is([data-skin="closure"], [data-skin="rossi"]) .jx-fill[aria-valuenow="100"]:not([data-arriving])::after { content: none; }
+:root:is([data-skin="closure"], [data-skin="rossi"]) .jx-track:has(> [aria-valuenow="100"]:not([data-arriving])) {
+  margin-top: 16px;
+  transition: margin-top .22s ease-out;
+}
 .jx-track > .jx-fill[data-paused]::before,
-:root[data-skin="closure"] .jx-track > .jx-fill[data-paused]::after { animation-play-state: paused; }
+:root:is([data-skin="closure"], [data-skin="rossi"]) .jx-track > .jx-fill[data-paused]::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .jx-track, .jx-track > .jx-fill, .jx-track > .jx-fill::before, .jx-track > .jx-fill::after {
     animation: none !important;

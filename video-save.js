@@ -5,7 +5,7 @@
   // Load after HTML parsing so the download UI never blocks the first render.
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = '/video-save.css?v=2';
+  sheet.href = '/video-save.css?v=3';
   document.head.append(sheet);
   const apple = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -72,7 +72,7 @@
         <strong id="jx-video-title">正在下载视频</strong>
         <span class="jx-pct"></span>
       </div>
-      <div class="jx-track"><div class="jx-fill" role="progressbar" aria-label="视频下载进度"></div></div>
+      <div class="jx-track" hidden><div class="jx-fill" role="progressbar" aria-label="视频下载进度"></div></div>
       <div class="jx-size"></div>
       <div id="jx-video-info" role="status">正在连接视频源…</div>
       <button type="button" class="jx-share" hidden>保存视频</button>
@@ -114,7 +114,7 @@
       exits.delete(bar);
     }
     const arriving = pct === 100 && bar.style.width && bar.style.width !== '100%' &&
-      document.documentElement?.dataset.skin === 'closure' &&
+      ['closure', 'rossi'].includes(document.documentElement?.dataset.skin) &&
       !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (arriving) {
       // On fast transfers the last byte count can be ahead of the painted width.
@@ -159,6 +159,7 @@
     }
     ui.title.textContent = '视频下载完成';
     progress(ui.meter, 100);
+    ui.track.hidden = false;
     ui.pct.textContent = '100%';
     ui.size.textContent = bytes(file.size) + ' · ' + file.name;
     ui.close.textContent = '关闭';
@@ -901,6 +902,8 @@
       report('native');
       return fallback(ui, original, name, true, true);
     }
+    // Only animate a fresh transfer. Reopened files first paint at 100%.
+    ui.track.hidden = false;
     for (const url of urls) {
       let file;
       try {

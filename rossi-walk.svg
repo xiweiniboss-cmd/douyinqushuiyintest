@@ -1,0 +1,279 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="192" viewBox="0 0 1920 192" stroke="#472437" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+  <!-- The coast skin's travelling photographer. 12 frames, 160 × 192 each.
+       Coordinates are local to a frame, with the ground at y=189. -->
+  <defs>
+    <linearGradient id="red" x1="0" y1="0" x2=".3" y2="1">
+      <stop stop-color="#ff6550"/><stop offset=".46" stop-color="#f32f3c"/><stop offset="1" stop-color="#ae1534"/>
+    </linearGradient>
+    <linearGradient id="gold" x1=".5" x2=".7" y2="1">
+      <stop stop-color="#ffc275"/><stop offset=".42" stop-color="#fff1c4"/><stop offset=".72" stop-color="#ffda93"/><stop offset="1" stop-color="#d67c4a"/>
+    </linearGradient>
+    <linearGradient id="eye" x1="0" x2="0" y2="1">
+      <stop stop-color="#411b30"/><stop offset=".54" stop-color="#b44923"/><stop offset="1" stop-color="#ffbd36"/>
+    </linearGradient>
+    <linearGradient id="lens" x2=".35" y2="1">
+      <stop stop-color="#ba89ce"/><stop offset=".46" stop-color="#18284d"/><stop offset="1" stop-color="#6addff"/>
+    </linearGradient>
+
+    <!-- Red hood with a folded edge, fur lining and sailor's knot. -->
+    <g id="ear">
+      <path fill="url(#red)" d="M2 49Q-4 23 2 1Q25 10 39 34L31 55Z"/>
+      <path fill="#794047" stroke-width="2.6" d="M8 40L6 9Q23 21 32 36L17 48Z"/>
+      <path fill="#ffca8d" stroke="none" d="M10 17L12 41L27 34Q24 28 10 17"/>
+      <path fill="#fff7df" stroke="#ab6255" stroke-width="1.8" d="M10 47L7 35L13 37L12 26L21 34L23 29L30 42Z"/>
+      <path fill="none" stroke="#ffb09a" stroke-width="2.3" d="M3 9L2 26"/>
+    </g>
+    <g id="far-ear">
+      <use xlink:href="#ear" transform="translate(134 5) scale(-.93 .93) rotate(-4 15 40)"/>
+    </g>
+    <g id="open-eye">
+      <path fill="white" stroke="none" d="M-12 1Q-12 -12 0 -12Q10 -12 11 0Q10 13 -1 13Q-12 13 -12 1"/>
+      <ellipse fill="url(#eye)" stroke-width="2" cx="2" cy="0" rx="8.7" ry="11.8"/>
+      <ellipse fill="#4a2235" stroke="none" cx="3" cy="-2" rx="3.7" ry="6"/>
+      <path fill="none" stroke-width="4.6" d="M-12 -2C-10 -15 6 -16 11 -5"/>
+      <path fill="#472437" stroke="none" d="M-10 -1L-18 -11L-7 -8"/>
+      <circle cx="-1.5" cy="-5.5" r="4.1" fill="#fffcf5" stroke="none"/>
+      <path d="M0 8L4 6L5 10Z" fill="#ffed86" stroke="none"/>
+      <circle cx="7.5" cy="1" r="1.8" fill="white" stroke="none"/>
+    </g>
+    <g id="head">
+      <use xlink:href="#far-ear"/>
+      <use xlink:href="#ear" transform="translate(36 4) rotate(-9 12 38)"/>
+      <path fill="url(#red)" d="M16 95L26 76C29 43 58 23 91 25Q136 26 143 73L153 93L140 91L148 106L120 111L62 117L20 108L27 96Z"/>
+      <path fill="#79213c" stroke-width="2.6" d="M37 98Q42 47 90 42Q135 43 141 89L145 101L117 109L65 113L21 105Z"/>
+      <path fill="url(#gold)" d="M56 109Q34 99 46 68Q55 41 96 42Q133 42 137 82Q137 104 125 111L91 102Z"/>
+      <path fill="#ffebd9" d="M61 83Q61 53 100 55Q136 56 135 86Q135 109 103 112Q65 114 61 83Z"/>
+      <path fill="#f5b28b" stroke="none" d="M69 85V58L121 52L132 72L114 69L118 76L104 71L106 78L89 70L78 80Z"/>
+      <path stroke="#fc9c8e" stroke-width="5" d="M73 95L80 96M125 93L130 92"/>
+      <path fill="#ff8c82" stroke="#a43f48" stroke-width="2.5" d="M99 98Q106 98 113 96Q112 105 107 106Q102 106 99 98Z"/>
+      <use xlink:href="#open-eye" transform="translate(88 84)"/>
+      <use xlink:href="#open-eye" transform="translate(121 81) scale(.79 .94)"/>
+      <path fill="url(#gold)" stroke="#733d38" stroke-width="2.8" d="M51 84Q43 49 79 42Q119 33 133 65L125 61L130 71Q119 68 114 59L118 72Q106 68 101 61L104 78Q94 73 88 63Q88 70 75 78L77 65Q65 78 71 93L77 102Q56 99 56 80Z"/>
+      <path fill="#fffae6" stroke="none" d="M78 56L84 52L82 60L76 63ZM90 52L99 51L99 57L92 59ZM105 51L110 51L113 55L106 56ZM57 75L63 69L60 84Z"/>
+      <path fill="url(#red)" d="M25 85Q29 31 83 25Q130 21 144 80L130 69L132 58L116 60L114 48L95 53L91 43L74 55L82 58L58 66L64 71L43 80L50 86L29 96Z"/>
+      <path fill="#a21235" stroke="none" d="M31 87Q42 53 73 41L62 52L72 56L51 64L57 69L37 78L44 83ZM97 34L121 41L125 54L120 55L117 44L99 49Z"/>
+      <path fill="none" stroke="#ffc0a4" stroke-width="2.7" d="M58 37Q76 26 97 30M68 49L81 40M107 32L119 38M36 72L48 65"/>
+      <path d="M36 57L43 72L24 88L30 67L20 70Z" fill="#41344a" stroke-width="2.5"/>
+      <path d="M39 62L60 39" stroke-width="10"/>
+      <path d="M38 62L46 59L46 52L54 50L54 44L60 40" fill="none" stroke="#67c6ff" stroke-width="4"/>
+      <path d="M39 56L47 56M46 49L54 48M53 42L59 44" stroke="#ffced0" stroke-width="3.2"/>
+    </g>
+    <!-- The cape, both pigtails and the camera have separate pivots. -->
+    <g id="cape">
+      <path fill="#a01b3a" d="M67 104Q30 107 9 143L16 141L9 151Q29 163 63 148L86 125Z"/>
+      <path fill="url(#red)" d="M70 103C49 106 29 100 8 129L21 124L6 143L23 141L17 150Q44 140 63 151L78 115Z"/>
+      <path fill="#fff1df" stroke="none" d="M37 125Q25 130 15 140L30 137L25 144Q41 135 58 145L57 138Q45 135 33 136Z"/>
+      <path fill="none" stroke="#ff9590" stroke-width="3" d="M17 126Q26 116 43 113"/>
+    </g>
+    <g id="body">
+      <path fill="#faf6ed" d="M61 112L97 106L104 137L116 154Q90 164 48 156L61 133Z"/>
+      <path fill="#c6bfd6" stroke="none" d="M74 134L66 153L57 154L67 130ZM92 139L97 152L90 154Z"/>
+      <path fill="none" stroke="#dd3543" stroke-width="4" d="M55 152Q78 157 110 151"/>
+      <path d="M62 128L102 125L101 141L59 144Z" fill="#443242"/>
+      <path d="M60 135L100 132" stroke="#ac8190" stroke-width="2"/>
+      <path fill="#ffdb7f" stroke-width="2.4" d="M82 132H92V140H82Z"/>
+      <path fill="url(#red)" d="M56 108L99 102L115 117L98 120L88 116L57 130L44 118Z"/>
+      <path fill="#fff7ed" stroke="none" d="M53 119L83 111L59 126ZM93 108L110 115L100 117Z"/>
+      <path fill="#93b8ff" stroke-width="2.6" d="M86 115L93 110L99 114L92 124Z"/>
+    </g>
+    <g id="braid">
+      <path fill="url(#gold)" d="M66 95C67 112 54 120 42 118Q32 116 31 102Q39 107 43 92C49 83 54 89 66 95Z"/>
+      <path fill="url(#gold)" d="M43 117Q37 132 13 127Q27 125 23 114Q25 105 36 107Z"/>
+      <path fill="#fff9df" stroke="none" d="M54 98Q52 108 40 111Q50 119 59 108ZM27 114L24 124L33 118Z"/>
+      <path fill="#53caff" stroke-width="2.7" d="M38 114Q20 103 30 99Q35 98 38 110Q36 98 43 100Q49 105 38 114Z"/>
+      <path stroke="#183c72" stroke-width="5" d="M34 111L40 119"/>
+      <path stroke="#9aeaff" stroke-width="2.5" d="M34 111L40 119"/>
+    </g>
+    <g id="camera">
+      <path fill="#fff7f3" d="M66 120Q55 126 66 138Q75 145 96 135L90 121L72 127Z"/>
+      <path fill="#393046" d="M85 121L128 119L130 141L86 144Z"/>
+      <path fill="#d5e0ed" stroke-width="2.5" d="M84 117L95 116L97 112L106 112L108 116L129 115L129 123L84 125Z"/>
+      <path d="M118 119H123" stroke-width="3.2"/>
+      <circle cx="108" cy="131" r="12.6" fill="#cbc3ce" stroke-width="3.1"/>
+      <circle cx="108" cy="131" r="8.6" fill="url(#lens)" stroke-width="3.2"/>
+      <circle cx="105" cy="128" r="3" stroke="none" fill="white"/>
+      <path fill="#413546" d="M69 128L80 123L90 125L91 137L76 141L69 137ZM123 128Q137 121 137 133Q137 145 124 141Z"/>
+      <path fill="#ffe2cc" stroke-width="2.6" d="M78 126Q81 118 89 119L95 124L90 128L95 134Q92 140 84 135L82 131ZM124 125L131 123L132 130L125 137Q118 135 123 131Q118 129 124 125Z"/>
+      <path fill="none" stroke="#956052" stroke-width="2.2" d="M86 129L91 130"/>
+    </g>
+    <g id="boot">
+      <!-- Origin at the ankle. -->
+      <path fill="#402d3a" d="M-10 -13L9 -13L11 -3Q24 -3 22 8L13 11H-10Z"/>
+      <path fill="#be2237" d="M-11 -16H10L10 -7H-11Z" stroke-width="2.6"/>
+      <path fill="none" stroke="#ffc868" stroke-width="3" d="M3 -12L6 -12"/>
+      <path fill="none" stroke="#fffded" stroke-width="2.7" d="M-6 6H15"/>
+    </g>
+    <g id="socks" fill="none">
+      <path stroke-width="17" d="M0 0V31"/>
+      <path stroke="#ffd4ba" stroke-width="10" d="M0 0V30"/>
+    </g>
+  </defs>
+  <g transform="translate(0 0)">
+    <use xlink:href="#cape" transform="translate(0 1) rotate(2 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 146) rotate(39.3) scale(1 0.917)"/>
+    <use xlink:href="#boot" transform="translate(68 168) rotate(29)"/>
+    <use xlink:href="#socks" transform="translate(72 146) rotate(-34.2) scale(1 1.092)"/>
+    <use xlink:href="#boot" transform="translate(91 174) rotate(-17)"/>
+    <g transform="translate(0 1)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(6 60 98)"/>
+      <use xlink:href="#head" transform="rotate(1 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(-6 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(0 92 125)"/>
+    </g>
+  </g>
+  <g transform="translate(160 0)">
+    <use xlink:href="#cape" transform="translate(0 3) rotate(-4 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 148) rotate(61.2) scale(1 0.736)"/>
+    <use xlink:href="#boot" transform="translate(66 159) rotate(45)"/>
+    <use xlink:href="#socks" transform="translate(72 148) rotate(-24.9) scale(1 0.996)"/>
+    <use xlink:href="#boot" transform="translate(85 176)"/>
+    <g transform="translate(0 3)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(8 60 98)"/>
+      <use xlink:href="#head" transform="rotate(2 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(-8 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(3 92 125)"/>
+    </g>
+  </g>
+  <g transform="translate(320 0)">
+    <use xlink:href="#cape" transform="translate(0 2) rotate(-8 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 147) rotate(56.3) scale(1 0.582)"/>
+    <use xlink:href="#boot" transform="translate(71 157) rotate(32)"/>
+    <use xlink:href="#socks" transform="translate(72 147) rotate(-13.6) scale(1 0.962)"/>
+    <use xlink:href="#boot" transform="translate(79 176)"/>
+    <g transform="translate(0 2)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(6 60 98)"/>
+      <use xlink:href="#head" transform="rotate(1 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(-6 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(4 92 125)"/>
+    </g>
+  </g>
+  <g transform="translate(480 0)">
+    <use xlink:href="#cape" transform="translate(0 0) rotate(-5 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 145) rotate(19.7) scale(1 0.48)"/>
+    <use xlink:href="#boot" transform="translate(81 159) rotate(18)"/>
+    <use xlink:href="#socks" transform="translate(72 145) rotate(0.0) scale(1 1.0)"/>
+    <use xlink:href="#boot" transform="translate(72 176)"/>
+    <g transform="translate(0 0)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(0 60 98)"/>
+      <use xlink:href="#head" transform="rotate(-1 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(0 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(2 92 125)"/>
+    </g>
+  </g>
+  <g transform="translate(640 0)">
+    <use xlink:href="#cape" transform="translate(0 -2) rotate(2 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 143) rotate(-21.8) scale(1 0.695)"/>
+    <use xlink:href="#boot" transform="translate(94 163)"/>
+    <use xlink:href="#socks" transform="translate(72 143) rotate(12.0) scale(1 1.088)"/>
+    <use xlink:href="#boot" transform="translate(65 176)"/>
+    <g transform="translate(0 -2)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(-7 60 98)"/>
+      <use xlink:href="#head" transform="rotate(-2 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(7 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(-1 92 125)"/>
+    </g>
+  </g>
+  <g transform="translate(800 0)">
+    <use xlink:href="#cape" transform="translate(0 -1) rotate(6 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 144) rotate(-35.3) scale(1 0.949)"/>
+    <use xlink:href="#boot" transform="translate(103 168) rotate(-16)"/>
+    <use xlink:href="#socks" transform="translate(72 144) rotate(23.4) scale(1 1.055)"/>
+    <use xlink:href="#boot" transform="translate(59 174) rotate(7)"/>
+    <g transform="translate(0 -1)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(-3 60 98)"/>
+      <use xlink:href="#head" transform="rotate(-1 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(3 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(-2 92 125)"/>
+    </g>
+  </g>
+  <g transform="translate(960 0)">
+    <use xlink:href="#cape" transform="translate(0 1) rotate(2 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 146) rotate(-34.2) scale(1 1.092)"/>
+    <use xlink:href="#boot" transform="translate(105 174) rotate(-17)"/>
+    <use xlink:href="#socks" transform="translate(72 146) rotate(39.3) scale(1 0.917)"/>
+    <use xlink:href="#boot" transform="translate(54 168) rotate(29)"/>
+    <g transform="translate(0 1)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(6 60 98)"/>
+      <use xlink:href="#head" transform="rotate(1 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(-6 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(0 92 125)"/>
+    </g>
+  </g>
+  <g transform="translate(1120 0)">
+    <use xlink:href="#cape" transform="translate(0 3) rotate(-4 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 148) rotate(-24.9) scale(1 0.996)"/>
+    <use xlink:href="#boot" transform="translate(99 176)"/>
+    <use xlink:href="#socks" transform="translate(72 148) rotate(61.2) scale(1 0.736)"/>
+    <use xlink:href="#boot" transform="translate(52 159) rotate(45)"/>
+    <g transform="translate(0 3)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(8 60 98)"/>
+      <use xlink:href="#head" transform="rotate(2 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(-8 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(3 92 125)"/>
+    </g>
+  </g>
+  <g transform="translate(1280 0)">
+    <use xlink:href="#cape" transform="translate(0 2) rotate(-8 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 147) rotate(-13.6) scale(1 0.962)"/>
+    <use xlink:href="#boot" transform="translate(93 176)"/>
+    <use xlink:href="#socks" transform="translate(72 147) rotate(56.3) scale(1 0.582)"/>
+    <use xlink:href="#boot" transform="translate(57 157) rotate(32)"/>
+    <g transform="translate(0 2)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(6 60 98)"/>
+      <use xlink:href="#head" transform="rotate(1 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(-6 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(4 92 125)"/>
+    </g>
+  </g>
+  <g transform="translate(1440 0)">
+    <use xlink:href="#cape" transform="translate(0 0) rotate(-5 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 145) rotate(0.0) scale(1 1.0)"/>
+    <use xlink:href="#boot" transform="translate(86 176)"/>
+    <use xlink:href="#socks" transform="translate(72 145) rotate(19.7) scale(1 0.48)"/>
+    <use xlink:href="#boot" transform="translate(67 159) rotate(18)"/>
+    <g transform="translate(0 0)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(0 60 98)"/>
+      <use xlink:href="#head" transform="rotate(-1 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(0 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(2 92 125)"/>
+    </g>
+  </g>
+  <g transform="translate(1600 0)">
+    <use xlink:href="#cape" transform="translate(0 -2) rotate(2 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 143) rotate(12.0) scale(1 1.088)"/>
+    <use xlink:href="#boot" transform="translate(79 176)"/>
+    <use xlink:href="#socks" transform="translate(72 143) rotate(-21.8) scale(1 0.695)"/>
+    <use xlink:href="#boot" transform="translate(80 163)"/>
+    <g transform="translate(0 -2)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(-7 60 98)"/>
+      <use xlink:href="#head" transform="rotate(-2 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(7 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(-1 92 125)"/>
+    </g>
+  </g>
+  <g transform="translate(1760 0)">
+    <use xlink:href="#cape" transform="translate(0 -1) rotate(6 68 111)"/>
+    <use xlink:href="#socks" transform="translate(86 144) rotate(23.4) scale(1 1.055)"/>
+    <use xlink:href="#boot" transform="translate(73 174) rotate(7)"/>
+    <use xlink:href="#socks" transform="translate(72 144) rotate(-35.3) scale(1 0.949)"/>
+    <use xlink:href="#boot" transform="translate(89 168) rotate(-16)"/>
+    <g transform="translate(0 -1)">
+      <use xlink:href="#body"/>
+      <use xlink:href="#braid" transform="translate(152 11) scale(-.74 .87) rotate(-3 60 98)"/>
+      <use xlink:href="#head" transform="rotate(-1 88 101)"/>
+      <use xlink:href="#braid" transform="rotate(3 60 98)"/>
+      <use xlink:href="#camera" transform="rotate(-2 92 125)"/>
+    </g>
+  </g>
+</svg>
