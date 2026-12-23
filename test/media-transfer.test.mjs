@@ -83,3 +83,58 @@ test('a known good primary cancels slow probes and keeps unprobed alternatives',
   assert.equal(alt.sizes[0],2222);
   assert.equal(alt.etag,'"alt"');
 });
+
+const douyinCDN = 'https://v5-hl-mly-ov.zjcdn.com/sign/time/video/tos/cn/clip/?mime_type=video_mp4&sig=a%2Bb';
+const mediaRequest = (src,inline=false) => {
+  const link = new URL(url);
+  link.searchParams.set('url',src);
+  if (inline) link.searchParams.set('inline','1');
+  return dispatch(new Request(link,inline ? {headers:{Range:'bytes=0-1'}} : {}));
+};
+
+test('Douyin ZJ CDN works for size probing, preview, and full downloads',async t=>{
+  const {readFileSync} = await import('node:fs');
+  const src = readFileSync('_worker.js','utf8')+'\nexport {rankVideosBySize};';
+  const {rankVideosBySize} = await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+  const requests = [];
+  t.mock.method(globalThis,'fetch',async (href,init)=>{
+    const range = new Headers(init.headers).get('Range');
+    requests.push([href,range]);
+    const end = range === 'bytes=0-0' ? 0 : range ? 1 : 2047;
+    return new Response(new Uint8Array(end+1),{status:range ? 206 : 200, headers:{
+      'Content-Type':'video/mp4', 'Content-Length':String(end+1),
+      ...(range ? {'Content-Range':'bytes 0-'+end+'/2048'} : {})
+    }});
+  });
+  assert.deepEqual((await rankVideosBySize([douyinCDN])).sizes,[2048]);
+  const preview = await mediaRequest(douyinCDN,true);
+  assert.equal(preview.status,206);
+  assert.equal(preview.headers.get('content-range'),'bytes 0-1/2048');
+  assert.match(preview.headers.get('content-disposition'),/^inline/);
+  const download = await mediaRequest(douyinCDN);
+  assert.equal(download.status,200);
+  assert.equal((await download.arrayBuffer()).byteLength,2048);
+  assert.deepEqual(requests, ['bytes=0-0','bytes=0-1',null].map(range=>[douyinCDN,range]));
+});
+
+test('ZJ CDN eligibility is checked on direct requests and redirects',async t=>{
+  let redirect;
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async href=>{
+    calls.push(href);
+    return href===source ? Response.redirect(redirect) : new Response('ok');
+  });
+  for(const invalid of [
+    douyinCDN.replace('https:', 'http:'), douyinCDN.replace('zjcdn.com','zjcdn.com.invalid'),
+    douyinCDN.replace('v5-hl-mly-ov','other'), douyinCDN.replace('video/tos','unrelated'),
+    douyinCDN.replace('.com/','.com:8080/'),douyinCDN.replace('//v5','//user@v5')
+  ]) {
+    calls.length=0;
+    redirect=invalid;
+    assert.equal((await mediaRequest(invalid)).status,400);
+    assert.equal((await mediaRequest(source)).status,400);
+    assert.deepEqual(calls,[source]);
+  }
+  redirect=douyinCDN;
+  assert.equal((await mediaRequest(source)).status,200);
+});

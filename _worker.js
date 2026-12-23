@@ -140,12 +140,12 @@ function applyCors(request, env, resp) {
 }
 
 // 代理抓取：手动跟随跳转（最多 maxHops 次），每一跳都只允许 https + 白名单域名，否则返回 null
-async function fetchAllowedHops(url, init, isAllowed, maxHops = 5) {
+async function fetchAllowedHops(url, init, maxHops = 5) {
   let cur = String(url);
   for (let hop = 0; hop <= maxHops; hop++) {
     let u;
     try { u = new URL(cur); } catch { return null; }
-    if (u.protocol !== 'https:' || !isAllowed(u.hostname)) return null;
+    if (!isDownloadUrl(u)) return null;
     const resp = await fetch(u.toString(), { ...init, redirect: 'manual' });
     const loc = resp.headers.get('location');
     if (resp.status >= 300 && resp.status < 400 && loc) {
@@ -785,7 +785,7 @@ async function probeSize(url, signal) {
       method: 'GET',
       headers: { ...DL_HEADERS, Range: 'bytes=0-0', 'Accept-Encoding': 'identity' },
       signal,
-    }, (h) => hostMatches(h, DL_HOSTS));
+    });
     if (!resp) return null;
     await resp.body?.cancel().catch(()=>{});
     if (/html|json/i.test(resp.headers.get('content-type') || '') ||
@@ -932,6 +932,12 @@ function contentDisposition(type, name) {
 
 // ---------- 媒体下载代理 ----------
 const DL_HOSTS = ['douyinvod.com', 'byteimg.com', 'ibyteimg.com', 'douyin.com', 'douyinpic.com', 'pstatp.com', '365yg.com', 'bdcgslb.com'];
+function isDownloadUrl(url) {
+  if (url.protocol !== 'https:' || url.port || url.username || url.password) return false;
+  if (hostMatches(url.hostname, DL_HOSTS)) return true;
+  // RedFox 也会返回字节的 ZJ CDN 签名视频，只允许视频节点和视频路径。
+  return /^v\d+(?:-[a-z0-9]+)*\.zjcdn\.com$/.test(url.hostname) && url.pathname.includes('/video/tos/');
+}
 const DL_HEADERS = { 'User-Agent': UA_MOBILE, Referer: 'https://www.douyin.com/', Accept: '*/*' };
 async function handleDl(request) {
   const u = new URL(request.url);
@@ -945,7 +951,7 @@ async function handleDl(request) {
   } catch {
     return json({ ok: false, error: '无效的下载地址' }, 400);
   }
-  if (!/^https:$/.test(target.protocol) || !hostMatches(target.hostname, DL_HOSTS))
+  if (!isDownloadUrl(target))
     return json({ ok: false, error: '不支持的下载地址' }, 400);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 90000);
@@ -962,7 +968,7 @@ async function handleDl(request) {
       method: isHead ? 'HEAD' : 'GET',
       headers: upHeaders,
       signal: ctrl.signal,
-    }, (h) => hostMatches(h, DL_HOSTS));
+    });
     if (!resp) return json({ ok: false, error: '不支持的下载地址' }, 400);
     if (resp.status === 416) {
       await resp.body?.cancel().catch(()=>{});
