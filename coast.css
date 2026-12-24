@@ -6,7 +6,7 @@
 }
 .coast-scene, .coast-main, .coast-label { display: contents; }
 :root:not([data-skin="rossi"]) .coast-only,
-[data-skin="rossi"] :is(.coast-hide,.logo,.brand-sub,#clPetWrap) { display: none; }
+[data-skin="rossi"] :is(.coast-hide,.logo,.brand-sub) { display: none; }
 .skin-options [value="rossi"] + span::before { background: linear-gradient(135deg, #9adfff 48%, #e12c3b 50%); }
 @media (max-width: 520px) {
   .skin-options { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; }
@@ -592,7 +592,7 @@
 [data-skin="rossi"] :is(.jx-wrap,body > .wrap,body > .page) {
   width:min(92%,820px); margin:0 auto; padding:18px 0 max(45px,env(safe-area-inset-bottom)); max-width:none;
 }
-[data-skin="rossi"] :is(.jx-top,.jx-lead,.jx-steps,#pet,#petSetting,.jx-input-label,.field-label),
+[data-skin="rossi"] :is(.jx-top,.jx-lead,.jx-steps,.jx-input-label,.field-label),
 [data-skin="rossi"] :is(.wrap,.page) > :is(header,.hero,h1,.sub,.glow),
 [data-skin="rossi"] .wrap > main > .hero,
 [data-skin="rossi"] .work-card > :is(.jx-field,.field,.actions,.row),
@@ -713,4 +713,40 @@
 @media (max-width:850px),(max-aspect-ratio:1/1) {
   [data-skin="rossi"] .coast-hero .platform { position:relative; }
   [data-skin="rossi"] .coast-hero .coast-title .platform svg { left:101%; }
+}
+
+/* Keep the feedback shortcut readable over the portrait and white cards. */
+[data-skin="rossi"] :is(#clPetBtn, #petButton) {
+  border-radius: 20px;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+[data-skin="rossi"] :is(#clPetBtn, #petButton):focus-visible {
+  outline: 3px solid var(--jx-accent-text);
+  outline-offset: 3px;
+}
+[data-skin="rossi"] :is(#clPetBtn, #petButton) :is(img, canvas) {
+  filter: drop-shadow(0 0 1px white) drop-shadow(0 0 1px white) drop-shadow(0 3px 3px #193f6b36);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-skin="rossi"] :is(#clPetBtn, #petButton) :is(img, canvas) {
+    transition: transform .2s ease-out;
+    transform-origin: bottom center;
+  }
+  [data-skin="rossi"] :is(#clPetBtn, #petButton):hover:not(:active) :is(img, canvas) {
+    transform: translateY(-3px) rotate(-4deg);
+  }
+}
+[data-skin="rossi"] #clPetBtn[data-unread]::after {
+  content: attr(data-unread);
+  position: absolute;
+  right: 0;
+  top: 0;
+  padding: 0 5px;
+  min-width: 20px;
+  border: 2px solid white;
+  border-radius: 20px;
+  background: #c5192c;
+  color: white;
+  font: 700 12px/18px system-ui, sans-serif;
 }

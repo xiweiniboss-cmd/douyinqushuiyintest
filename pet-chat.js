@@ -1,4 +1,4 @@
-/* 可露希尔桌宠 + 在线反馈共用前端组件（含发送前人机验证与安全加固，各解析站统一引用） */
+/* 洛茜、可露希尔桌宠 + 在线反馈共用前端组件（含发送前人机验证与安全加固，各解析站统一引用） */
 (function () {
   'use strict';
   if (window.__cl_pet_chat_mounted) return;
@@ -210,6 +210,7 @@
 
     var lineIdx = 0;
     var chatOpen = false;
+    var petOpenedChat = false;
     var humanRequired = true;
     var humanVerified = false;
     var lastMsgId = 0;
@@ -222,7 +223,7 @@
     var pickFile = null;
     var pickUrl = '';
     var petMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    var idlePetUrl = PET_ASSET_PATH + 'idle.webp' + PET_ASSET_VERSION;
+    var idlePetUrl;
     var petClips = Object.create(null);
 
     /* ---------- Cloudflare Turnstile 人机验证（发消息前） ---------- */
@@ -404,33 +405,51 @@
       return petClips[clip];
     }
 
-    // Give the idle image priority over the optional click animation.
-    petImg.addEventListener('load', function () {
+    // Warm Closure's click animation only after her own idle frame is visible.
+    petImg.addEventListener('load', function warmInteraction() {
+      if (isRossi()) return;
+      petImg.removeEventListener('load', warmInteraction);
       var warm = function () {
-        if (!document.hidden && !petMotion.matches && !(navigator.connection && navigator.connection.saveData)) {
+        if (!isRossi() && !document.hidden && !petMotion.matches && !(navigator.connection && navigator.connection.saveData)) {
           loadPetClip('interact.webp');
         }
       };
       if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1500 });
       else setTimeout(warm, 300);
-    }, { once: true });
-    // The coastal skin has a direct chat entry in the header.
+    });
+
+    function isRossi() {
+      return document.documentElement.dataset.skin === 'rossi';
+    }
+
+    // Keep the same button, drag position and feedback session across skins.
     function syncPet() {
-      var coast = document.documentElement.dataset.skin === 'rossi';
+      var coast = isRossi();
       var chatButton = $c('coastChat');
       if (chatButton) (coast ? chatButton : petBtn).appendChild(petBadge);
-      if (coast) promptBox.hidden = true;
+      promptBox.hidden = true;
       var welcome = chatMsgs.querySelector('.cl-welcome');
       if (welcome) welcome.textContent = welcomeText();
-      if (!coast && !petImg.hasAttribute('src')) {
-        petImg.src = idlePetUrl;
+      var name = coast ? '洛茜' : '可露希尔';
+      petBtn.title = '点击' + name + '在线反馈（可拖拽移动）';
+      petBtn.setAttribute('aria-haspopup', 'dialog');
+      petBtn.setAttribute('aria-controls', coast ? 'clChatWrap' : 'clPetPrompt');
+      petImg.alt = name;
+      updatePetLabel();
+      var url = coast ? '/rossi-pet.svg' : PET_ASSET_PATH + 'idle.webp' + PET_ASSET_VERSION;
+      if (url !== idlePetUrl) {
+        // Invalidate late WebP preloads and interaction timers before changing characters.
+        petImg.hidden = petStill.hidden = petFallback.hidden = true;
+        idlePetUrl = url;
+        resetPetClip();
       }
+      avoidControls();
     }
     syncPet();
     new MutationObserver(syncPet).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
 
     function playPetClip(clip, ms) {
-      if (petMotion.matches || document.hidden) return;
+      if (isRossi() || petMotion.matches || document.hidden) return;
       var request = ++petClipRequest;
       loadPetClip(clip).then(function (img) {
         if (!img || request !== petClipRequest || document.hidden) return;
@@ -461,13 +480,21 @@
       });
     }
 
+    function updatePetLabel() {
+      var name = isRossi() ? '洛茜' : '可露希尔';
+      petBtn.setAttribute('aria-label', name + '，在线反馈' + (petBadge.hidden ? '' : '，有新回复'));
+    }
+
     function setUnreadBadge(n) {
       if (n > 0 && !chatOpen) {
         petBadge.textContent = n > 99 ? '99+' : String(n);
         petBadge.hidden = false;
+        petBtn.dataset.unread = petBadge.textContent;
       } else {
         petBadge.hidden = true;
+        delete petBtn.dataset.unread;
       }
+      updatePetLabel();
     }
 
     function fmtChatTime(ms) {
@@ -665,6 +692,8 @@
       clearTimeout(pollTimer);
       chatWrap.classList.remove('show');
       document.body.style.overflow = '';
+      if (petOpenedChat) petBtn.focus({ preventScroll: true });
+      petOpenedChat = false;
     }
 
     async function sendMsg() {
@@ -779,9 +808,44 @@
       chatInput.focus();
     };
 
+    // Shift only the visible position. Scrolling past the form restores the saved dock.
+    function avoidControls() {
+      if (drag) return;
+      if (!isRossi()) {
+        petWrap.style.translate = '';
+        return;
+      }
+      var label = document.querySelector('.work-card .coast-label');
+      var parse = document.querySelector('.work-card .coast-go, .work-card #parseBtn');
+      if (!label || !parse) return;
+      var control = parse.getBoundingClientRect();
+      var start = label.getBoundingClientRect().top;
+      var top = petWrap.offsetTop;
+      var height = petWrap.offsetHeight;
+      var left = petWrap.offsetLeft;
+      var header = document.querySelector('.coast-scene .topbar');
+      var minTop = header ? Math.max(8, header.getBoundingClientRect().bottom + 6) : 8;
+      var y = Math.max(top, minTop);
+      if (left < control.right && left + petWrap.offsetWidth > control.left &&
+          y < control.bottom + 6 && y + height > start - 6) {
+        var below = control.bottom + 6;
+        var above = start - 6 - height;
+        y = below + height + 8 <= innerHeight ? below : Math.max(minTop, above);
+      }
+      petWrap.style.translate = y === top ? '' : '0 ' + (y - top) + 'px';
+    }
+    window.addEventListener('resize', avoidControls);
+    window.addEventListener('scroll', avoidControls, { passive: true });
+    if (window.ResizeObserver) {
+      var placement = new ResizeObserver(avoidControls);
+      placement.observe(petBtn);
+      var card = document.querySelector('.work-card');
+      if (card) placement.observe(card);
+    }
+
     function applyPetPos(side, bottom) {
       petWrap.style.top = 'auto';
-      petWrap.style.bottom = Math.min(Math.max(12, bottom), Math.max(16, window.innerHeight - 120)) + 'px';
+      petWrap.style.bottom = 'clamp(12px, ' + bottom + 'px, 100% - 120px)';
       if (side === 'left') {
         petWrap.classList.add('is-left');
         petWrap.style.left = '12px';
@@ -791,6 +855,7 @@
         petWrap.style.right = '12px';
         petWrap.style.left = 'auto';
       }
+      avoidControls();
     }
     try {
       var savedPos = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
@@ -859,6 +924,11 @@
     petBtn.addEventListener('lostpointercapture', endDrag);
     petBtn.addEventListener('click', function (e) {
       if (moved && e.detail !== 0) { moved = false; return; }
+      if (isRossi()) {
+        petOpenedChat = true;
+        openChat();
+        return;
+      }
       if (!promptBox.hidden) { promptBox.hidden = true; return; }
       playPetClip('interact.webp', 2600);
       promptText.textContent = LINES[lineIdx % LINES.length];
