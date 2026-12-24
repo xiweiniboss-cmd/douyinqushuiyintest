@@ -436,7 +436,7 @@
       petBtn.setAttribute('aria-controls', coast ? 'clChatWrap' : 'clPetPrompt');
       petImg.alt = name;
       updatePetLabel();
-      var url = coast ? '/rossi-pet.svg' : PET_ASSET_PATH + 'idle.webp' + PET_ASSET_VERSION;
+      var url = coast ? '/rossi-pet.svg?v=2' : PET_ASSET_PATH + 'idle.webp' + PET_ASSET_VERSION;
       if (url !== idlePetUrl) {
         // Invalidate late WebP preloads and interaction timers before changing characters.
         petImg.hidden = petStill.hidden = petFallback.hidden = true;
