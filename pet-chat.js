@@ -113,15 +113,15 @@
     var wrap = document.createElement('div');
     wrap.innerHTML =
       '<div id="clPetWrap">' +
-        '<div class="cl-prompt" id="clPetPrompt" role="dialog" aria-label="可露希尔提示" hidden>' +
+        '<div class="cl-prompt" id="clPetPrompt" role="dialog" aria-label="可露希尔提示" aria-describedby="clPromptText" hidden>' +
           '<div class="cl-prompt-top"><span class="cl-prompt-name">可露希尔 · 工程部</span><button type="button" class="cl-prompt-x" id="clPromptClose" aria-label="收起提示">×</button></div>' +
           '<p class="cl-prompt-text" id="clPromptText">博士，遇到什么问题了吗？</p>' +
           '<div class="cl-prompt-foot">' +
             '<span class="cl-online-tag" id="clPromptOnline"><i aria-hidden="true"></i><span>检测状态…</span></span>' +
-            '<button type="button" class="cl-prompt-cta" id="clOpenChatBtn">我需要反馈</button>' +
+            '<button type="button" class="cl-prompt-cta" id="clOpenChatBtn" aria-haspopup="dialog" aria-controls="clChatWrap">我需要反馈</button>' +
           '</div>' +
         '</div>' +
-        '<button type="button" id="clPetBtn" aria-label="点击可露希尔发起在线反馈" title="点击可露希尔在线反馈（可拖拽移动）">' +
+        '<button type="button" id="clPetBtn" aria-haspopup="dialog" aria-controls="clPetPrompt" aria-expanded="false" aria-label="点击可露希尔发起在线反馈" title="点击可露希尔在线反馈（可拖拽移动）">' +
           '<img id="clPetImg" class="cl-pet-visual" width="324" height="274" alt="可露希尔">' +
           '<canvas id="clPetStill" class="cl-pet-visual" hidden aria-hidden="true"></canvas>' +
           '<span id="clPetFallback" hidden>在线反馈</span>' +
@@ -427,13 +427,14 @@
       var coast = isRossi();
       var chatButton = $c('coastChat');
       if (chatButton) (coast ? chatButton : petBtn).appendChild(petBadge);
-      promptBox.hidden = true;
+      closePrompt();
       var welcome = chatMsgs.querySelector('.cl-welcome');
       if (welcome) welcome.textContent = welcomeText();
       var name = coast ? '洛茜' : '可露希尔';
       petBtn.title = '点击' + name + '在线反馈（可拖拽移动）';
-      petBtn.setAttribute('aria-haspopup', 'dialog');
-      petBtn.setAttribute('aria-controls', coast ? 'clChatWrap' : 'clPetPrompt');
+      promptBox.setAttribute('aria-label', name + '提示');
+      promptBox.querySelector('.cl-prompt-name').textContent = coast ? '洛茜' : '可露希尔 · 工程部';
+      $c('clOpenChatBtn').textContent = coast ? '在线反馈' : '我需要反馈';
       petImg.alt = name;
       updatePetLabel();
       var url = coast ? '/rossi-pet.svg?v=2' : PET_ASSET_PATH + 'idle.webp' + PET_ASSET_VERSION;
@@ -476,7 +477,9 @@
         if (!el) return;
         el.classList.toggle('on', on);
         var sp = el.querySelector('span');
-        if (sp && sp.textContent !== label) sp.textContent = label;
+        var shortAway = el === promptOnline && isRossi() && !on && !Number.isFinite(minutes);
+        var text = shortAway ? '站长暂离，可以留言' : label;
+        if (sp && sp.textContent !== text) sp.textContent = text;
       });
     }
 
@@ -626,8 +629,7 @@
         var unread = Number(j.unreadUser) || 0;
         setUnreadBadge(unread);
         if (unread > 0 && !chatOpen && announce && document.documentElement.dataset.skin !== 'rossi') {
-          promptText.textContent = '博士，站长回复你啦！快点开看看～';
-          promptBox.hidden = false;
+          showPrompt('博士，站长回复你啦！快点开看看～');
           playPetClip('happy.webp', 3000);
         }
       } catch (e) {}
@@ -670,7 +672,7 @@
     }
 
     function openChat(prefill) {
-      promptBox.hidden = true;
+      closePrompt();
       chatOpen = true;
       setUnreadBadge(0);
       addWelcome();
@@ -772,8 +774,47 @@
       }
     }
 
-    $c('clPromptClose').onclick = function () { promptBox.hidden = true; };
-    $c('clOpenChatBtn').onclick = function () { openChat(); };
+    function positionPrompt() {
+      if (promptBox.hidden || !isRossi()) return;
+      var rect = petBtn.getBoundingClientRect();
+      var height = promptBox.offsetHeight;
+      var below = rect.top < height + 18 && innerHeight - rect.bottom > rect.top;
+      promptBox.classList.toggle('below', below);
+      var top = below ? rect.bottom + 8 : rect.top - height - 8;
+      var offset = Math.max(10 - top, Math.min(0, innerHeight - top - height - 10));
+      promptBox.style.translate = '0 ' + offset + 'px';
+    }
+
+    function showPrompt(text) {
+      promptText.textContent = text;
+      promptBox.hidden = false;
+      petBtn.setAttribute('aria-expanded', 'true');
+      positionPrompt();
+      if (isRossi()) $c('clOpenChatBtn').focus({ preventScroll: true });
+    }
+
+    function closePrompt() {
+      if (promptBox.hidden) return;
+      promptBox.hidden = true;
+      promptBox.classList.remove('below');
+      promptBox.style.translate = '';
+      petBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    $c('clPromptClose').onclick = function () {
+      closePrompt();
+      petBtn.focus({ preventScroll: true });
+    };
+    $c('clOpenChatBtn').onclick = function () {
+      petOpenedChat = true;
+      openChat();
+    };
+    function dismissOutside(e) {
+      if (!promptBox.hidden && isRossi() && !petWrap.contains(e.target)) closePrompt();
+    }
+    // WebKit may omit click events when tapping non-interactive content.
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('click', dismissOutside);
     $c('clChatBackdrop').onclick = closeChat;
     $c('clChatCloseBtn').onclick = closeChat;
     $c('clImgZoomClose').onclick = function () { imgZoom.classList.remove('show'); };
@@ -782,6 +823,7 @@
       if (e.key === 'Escape') {
         if (imgZoom.classList.contains('show')) imgZoom.classList.remove('show');
         else if (chatOpen) closeChat();
+        else if (!promptBox.hidden) $c('clPromptClose').click();
       }
     });
     $c('clChatForm').addEventListener('submit', function (e) { e.preventDefault(); sendMsg(); });
@@ -833,12 +875,14 @@
         y = below + height + 8 <= innerHeight ? below : Math.max(minTop, above);
       }
       petWrap.style.translate = y === top ? '' : '0 ' + (y - top) + 'px';
+      positionPrompt();
     }
     window.addEventListener('resize', avoidControls);
     window.addEventListener('scroll', avoidControls, { passive: true });
     if (window.ResizeObserver) {
       var placement = new ResizeObserver(avoidControls);
       placement.observe(petBtn);
+      placement.observe(promptBox);
       var card = document.querySelector('.work-card');
       if (card) placement.observe(card);
     }
@@ -867,6 +911,10 @@
     var drag = null;
     var dragFrame = null;
     var moved = false;
+    // WebKit can start dragging a link below the pet even with pointer capture.
+    document.addEventListener('dragstart', function (e) {
+      if (drag) e.preventDefault();
+    });
     petBtn.addEventListener('pointerdown', function (e) {
       if (drag || e.button !== 0) return;
       moved = false;
@@ -890,7 +938,7 @@
       if (!moved) {
         if (Math.abs(dx) + Math.abs(dy) <= 6) return;
         moved = true;
-        promptBox.hidden = true;
+        closePrompt();
         petWrap.classList.add('is-dragging');
       }
       drag.x = Math.max(8, Math.min(drag.left + dx, window.innerWidth - drag.width - 8));
@@ -924,16 +972,13 @@
     petBtn.addEventListener('lostpointercapture', endDrag);
     petBtn.addEventListener('click', function (e) {
       if (moved && e.detail !== 0) { moved = false; return; }
+      if (!promptBox.hidden) return closePrompt();
       if (isRossi()) {
-        petOpenedChat = true;
-        openChat();
-        return;
+        showPrompt('需要帮忙吗？我可以帮你联系站长。');
+      } else {
+        playPetClip('interact.webp', 2600);
+        showPrompt(LINES[lineIdx++ % LINES.length]);
       }
-      if (!promptBox.hidden) { promptBox.hidden = true; return; }
-      playPetClip('interact.webp', 2600);
-      promptText.textContent = LINES[lineIdx % LINES.length];
-      lineIdx++;
-      promptBox.hidden = false;
       refreshStatus(false);
       startStatusPoll();
     });

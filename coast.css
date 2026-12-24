@@ -750,3 +750,52 @@
   color: white;
   font: 700 12px/18px system-ui, sans-serif;
 }
+
+/* Keep the help bubble out of the dock's layout so the pet stays under the pointer. */
+[data-skin="rossi"] :is(#petPrompt, #clPetPrompt) {
+  width: min(280px, calc(100vw - 28px));
+  padding: 12px 14px;
+  border: 1px solid var(--jx-hairline-strong);
+  background: var(--jx-surface);
+  box-shadow: 0 8px 28px #10386124;
+}
+[data-skin="rossi"] #clPetPrompt { position: absolute; right: 0; bottom: 100%; }
+[data-skin="rossi"] #clPetWrap.is-left #clPetPrompt { left: 0; right: auto; }
+[data-skin="rossi"] #clPetPrompt.below { top: calc(100% + 8px); bottom: auto; margin: 0; }
+[data-skin="rossi"] #clPetPrompt.below::after { top: -6px; bottom: auto; transform: rotate(225deg); }
+[data-skin="rossi"] :is(#petPrompt, #clPetPrompt)::after {
+  background: var(--jx-surface);
+  border-color: var(--jx-hairline-strong);
+}
+[data-skin="rossi"] .cl-prompt .cl-prompt-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--jx-text);
+  font-size: 15px;
+}
+[data-skin="rossi"] .cl-prompt-name::before {
+  content: "";
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: url("rossi-coast.webp") 85% 31% / 520% auto;
+}
+[data-skin="rossi"] .cl-prompt .cl-prompt-x {
+  width: 32px;
+  height: 32px;
+  font-size: 20px;
+}
+[data-skin="rossi"] .cl-prompt .cl-prompt-cta {
+  flex: none;
+  height: 38px;
+  padding-inline: 16px;
+  font: 600 14px/1 var(--jx-font);
+  background: var(--jx-primary);
+  box-shadow: 0 3px 9px #df293b26;
+}
+[data-skin="rossi"] .cl-prompt .cl-online-tag.on { color: var(--jx-positive); }
+[data-skin="rossi"] .cl-prompt :is(.cl-online-tag span, .cl-prompt-text) { text-wrap: balance; }
+@media (max-height: 460px) {
+  [data-skin="rossi"] #clPetPrompt { max-height: calc(100dvh - 28px); overflow-y: auto; }
+}
