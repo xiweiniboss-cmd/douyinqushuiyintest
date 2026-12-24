@@ -18,7 +18,8 @@ test('strict storage: missing D1/IP, SQL errors and timeout fail closed without 
  assert.equal((await pending).status,503);t.mock.timers.reset();
  assert.equal(kvCalls,0,'never fall back to KV');
 });
-test('strict storage: 30 concurrent requests share one SQLite admission, daily quota remains atomic',async()=>{
+test('strict storage: 30 concurrent requests share one SQLite admission, daily quota remains atomic',async(t)=>{
+ t.mock.method(Date,'now',()=>Date.parse('2026-12-23T12:00:00+08:00'));
  const db=sqliteD1(),env={PARSE_DB:db};
  const rs=await Promise.all(Array.from({length:30},(_,i)=>take(env,'2001:db8:1:2::'+(100+i).toString(16))));
  assert.equal(rs.filter(x=>x.ok).length,1);
@@ -39,4 +40,21 @@ test('quota: missing/broken D1 returns unknown rather than reading legacy KV',as
  assert.equal(await mod.rateUsed({FEEDBACK_KV:kv},'test','203.0.113.1'),null);
  assert.equal(await mod.rateUsed({PARSE_DB:{prepare(){throw Error('down')}},FEEDBACK_KV:kv},'test','203.0.113.1'),null);
  assert.equal(calls,0);
+});
+
+test('Christmas: personal daily cap lifts through Jan 1, cooldown stays', async t => {
+  let now;
+  t.mock.method(Date, 'now', () => now);
+  for (const [time, active] of [
+    ['2026-12-24T23:59:59', false], ['2026-12-25T00:00:00', true],
+    ['2027-01-01T23:59:59', true], ['2027-01-02T00:00:00', false],
+  ]) {
+    now = Date.parse(time + '+08:00');
+    const db = sqliteD1(), env = { PARSE_DB: db };
+    assert.equal((await take(env, ip)).ok, true);
+    db.db.exec('UPDATE rate_counter SET n=500,last=0');
+    const result = await take(env, ip);
+    assert.equal(result.ok, active, time);
+    assert.equal((await take(env, ip)).status, 429);
+  }
 });
