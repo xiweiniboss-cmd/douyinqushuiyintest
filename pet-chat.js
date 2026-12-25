@@ -405,19 +405,6 @@
       return petClips[clip];
     }
 
-    // Warm Closure's click animation only after her own idle frame is visible.
-    petImg.addEventListener('load', function warmInteraction() {
-      if (isRossi()) return;
-      petImg.removeEventListener('load', warmInteraction);
-      var warm = function () {
-        if (!isRossi() && !document.hidden && !petMotion.matches && !(navigator.connection && navigator.connection.saveData)) {
-          loadPetClip('interact.webp');
-        }
-      };
-      if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1500 });
-      else setTimeout(warm, 300);
-    });
-
     function isRossi() {
       return document.documentElement.dataset.skin === 'rossi';
     }
@@ -437,7 +424,8 @@
       $c('clOpenChatBtn').textContent = coast ? '在线反馈' : '我需要反馈';
       petImg.alt = name;
       updatePetLabel();
-      var url = coast ? '/rossi-pet.svg?v=2' : PET_ASSET_PATH + 'idle.webp' + PET_ASSET_VERSION;
+      // Keep idle rendering static. Interaction clips are fetched on demand.
+      var url = coast ? '/rossi-pet.svg?v=3' : '/closure-pet.webp';
       if (url !== idlePetUrl) {
         // Invalidate late WebP preloads and interaction timers before changing characters.
         petImg.hidden = petStill.hidden = petFallback.hidden = true;
@@ -511,7 +499,7 @@
 
     function welcomeText() {
       return document.documentElement.dataset.skin === 'rossi'
-        ? '你好呀，我是洛茜！解析或保存遇到了问题？把作品链接和截图发在这里，站长看到后会回复你。'
+        ? '你好呀，我是洛茜！解析或保存遇到了问题？把' + (SITE === 'xhs' ? '笔记' : '作品') + '链接和截图发在这里，站长看到后会回复你。'
         : '博士好！我是可露希尔。遇到解析失败、保存不了或还有水印，直接发文字或截图就行——站长在线时会实时回复你，暂离时也会保存为留言，回头上线就能看到回复！';
     }
 
@@ -774,9 +762,10 @@
       }
     }
 
-    function positionPrompt() {
+    function positionPrompt(delta = 0) {
       if (promptBox.hidden || !isRossi()) return;
-      var rect = petBtn.getBoundingClientRect();
+      var bounds = petBtn.getBoundingClientRect();
+      var rect = {top:bounds.top + delta,bottom:bounds.bottom + delta};
       var height = promptBox.offsetHeight;
       var below = rect.top < height + 18 && innerHeight - rect.bottom > rect.top;
       promptBox.classList.toggle('below', below);
@@ -851,7 +840,12 @@
     };
 
     // Shift only the visible position. Scrolling past the form restores the saved dock.
+    var placementFrame = 0;
     function avoidControls() {
+      if (!placementFrame) placementFrame = requestAnimationFrame(placePet);
+    }
+    function placePet() {
+      placementFrame = 0;
       if (drag) return;
       if (!isRossi()) {
         petWrap.style.translate = '';
@@ -874,8 +868,10 @@
         var above = start - 6 - height;
         y = below + height + 8 <= innerHeight ? below : Math.max(minTop, above);
       }
-      petWrap.style.translate = y === top ? '' : '0 ' + (y - top) + 'px';
-      positionPrompt();
+      var current = parseFloat((petWrap.style.translate || '').split(' ')[1]) || 0;
+      positionPrompt(y - top - current);
+      var shift = y === top ? '' : '0 ' + (y - top) + 'px';
+      if (petWrap.style.translate !== shift) petWrap.style.translate = shift;
     }
     window.addEventListener('resize', avoidControls);
     window.addEventListener('scroll', avoidControls, { passive: true });

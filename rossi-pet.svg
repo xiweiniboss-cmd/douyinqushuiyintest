@@ -63,26 +63,7 @@
         </g>
       </g>
       <g>
-        <animateTransform attributeName="transform" type="translate" dur="8s" repeatCount="indefinite"
-          keyTimes="0;.188;.201;.211;.23;.615;.626;.639;.655;.677;.687;.695;.71;1"
-          values="0 0;0 0;0 69;0 69;0 0;0 0;0 69;0 69;0 0;0 0;0 69;0 69;0 0;0 0"/>
         <path fill="#040306" stroke="none" d="M-87-14 C-44-13 21-16 55-13 Q64-12 63 10 C17 11-43 11-87 12Z">
-          <animate attributeName="d" dur="8s" repeatCount="indefinite"
-            keyTimes="0;.188;.201;.211;.23;.615;.626;.639;.655;.677;.687;.695;.71;1"
-            values="M-87-14 C-44-13 21-16 55-13 Q64-12 63 10 C17 11-43 11-87 12Z;
-                    M-87-14 C-44-13 21-16 55-13 Q64-12 63 10 C17 11-43 11-87 12Z;
-                    M-70-14 C-30 2 14 3 56-10 Q62-8 60-1 C25 18-43 18-70-14Z;
-                    M-70-14 C-30 2 14 3 56-10 Q62-8 60-1 C25 18-43 18-70-14Z;
-                    M-87-14 C-44-13 21-16 55-13 Q64-12 63 10 C17 11-43 11-87 12Z;
-                    M-87-14 C-44-13 21-16 55-13 Q64-12 63 10 C17 11-43 11-87 12Z;
-                    M-70-14 C-30 2 14 3 56-10 Q62-8 60-1 C25 18-43 18-70-14Z;
-                    M-70-14 C-30 2 14 3 56-10 Q62-8 60-1 C25 18-43 18-70-14Z;
-                    M-87-14 C-44-13 21-16 55-13 Q64-12 63 10 C17 11-43 11-87 12Z;
-                    M-87-14 C-44-13 21-16 55-13 Q64-12 63 10 C17 11-43 11-87 12Z;
-                    M-70-14 C-30 2 14 3 56-10 Q62-8 60-1 C25 18-43 18-70-14Z;
-                    M-70-14 C-30 2 14 3 56-10 Q62-8 60-1 C25 18-43 18-70-14Z;
-                    M-87-14 C-44-13 21-16 55-13 Q64-12 63 10 C17 11-43 11-87 12Z;
-                    M-87-14 C-44-13 21-16 55-13 Q64-12 63 10 C17 11-43 11-87 12Z"/>
         </path>
       </g>
     </g>
@@ -95,13 +76,9 @@
       <path d="M-32 22 Q-7 42 28 20 Q5 50-28 34Z" fill="#eaeff7" stroke="none"/>
     </g>
   </defs>
-
   <!-- Back of hood. The two hood layers rock together about the collar. -->
   <g>
-    <animateTransform attributeName="transform" type="translate" values="0 0;0 -9;0 0" keyTimes="0;.48;1" calcMode="spline" keySplines=".39 0 .55 1;.45 0 .6 1" dur="4s" repeatCount="indefinite"/>
-    <animateTransform attributeName="transform" type="rotate" additive="sum" dur="8s" repeatCount="indefinite"
-      keyTimes="0;.28;.4;.59;.72;.8;1" values="0 465 805;0 465 805;2.85 465 805;2.85 465 805;-.9 465 805;0 465 805;0 465 805"
-      calcMode="spline" keySplines=".4 0 .6 1;.3 0 .3 1;.4 0 .6 1;.45 0 .3 1;.36 0 .57 1;.4 0 .6 1"/>
+
     <path fill="url(#cape)" stroke-width="11"
       d="M4 647 C20 557 72 427 127 389 L673 327 Q829 464 868 586
          C871 647 852 698 817 747 Q790 785 777 813 Q751 829 718 838
@@ -116,7 +93,6 @@
     <path d="M62 745 Q97 781 116 820 Q188 862 269 875 M739 816 L772 802 Q797 763 810 743"
           stroke="#ff8a6f" stroke-width="4"/>
   </g>
-
   <!-- Collar, tunic and cropped waist. -->
   <path fill="#fffdf3" stroke-width="10" d="M321 954 L261 1065 L601 1065 L593 1038 Q617 1034 648 1016 Q641 987 607 937 L540 904 L372 923Z"/>
   <path fill="#ffdfd2" stroke="none" d="M308 989 L354 1013 L367 989 L317 974Z M600 956 L620 967 L625 978 L591 966Z"/>
@@ -128,8 +104,6 @@
   <path fill="#131422" opacity=".22" stroke="none" d="M395 967 Q466 984 552 965 L553 1008 Q465 1021 392 1007Z"/>
   <path stroke-width="10" d="M262 1065 H600"/>
   <g>
-    <animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" keyTimes="0;.48;1"
-       calcMode="spline" keySplines=".39 0 .55 1;.45 0 .6 1" dur="4s" repeatCount="indefinite"/>
     <path fill="#ffe1d7" stroke-width="7" d="M437 796 L448 848 L489 848 L494 784Z"/>
     <path fill="#f0b5a8" stroke="none" d="M443 809 L489 796 L486 819 L446 828Z"/>
     <path fill="#fffefd" stroke-width="6.5" d="M403 860 L469 836 L541 857 L568 981 Q544 1005 398 998Z"/>
@@ -152,18 +126,10 @@
     <path d="M556 847 L550 895 M563 950 L614 916" stroke="#902123" stroke-width="3.6"/>
     <path fill="#fffefa" stroke-width="6" d="M582 843 L605 868 L593 897 L565 872Z"/>
   </g>
-
   <g>
-    <animateTransform attributeName="transform" type="translate" values="0 0;0 -9;0 0" keyTimes="0;.48;1" calcMode="spline" keySplines=".39 0 .55 1;.45 0 .6 1" dur="4s" repeatCount="indefinite"/>
-    <animateTransform attributeName="transform" type="rotate" additive="sum" dur="8s" repeatCount="indefinite"
-      keyTimes="0;.28;.4;.59;.72;.8;1" values="0 465 805;0 465 805;2.85 465 805;2.85 465 805;-.9 465 805;0 465 805;0 465 805"
-      calcMode="spline" keySplines=".4 0 .6 1;.3 0 .3 1;.4 0 .6 1;.45 0 .3 1;.36 0 .57 1;.4 0 .6 1"/>
 
     <!-- Asymmetric ears, seated under the raised edge of the hood. -->
     <g>
-      <animateTransform attributeName="transform" type="rotate" dur="8s" repeatCount="indefinite"
-        keyTimes="0;.11;.139;.16;.195;.685;.713;.73;.769;1"
-        values="0 190 319;0 190 319;-5 190 319;1.2 190 319;0 190 319;0 190 319;-3 190 319;.8 190 319;0 190 319;0 190 319"/>
       <path fill="url(#ear)" stroke-width="11.5" d="M70 390 C62 280 90 94 125 31
           Q129 21 139 27 C210 61 307 147 374 238 L168 415Z"/>
       <path fill="#fffefd" stroke="none" d="M132 32 Q190 71 256 142 Q295 180 319 244 L144 380 C109 261 97 113 132 32Z"/>
@@ -176,9 +142,6 @@
       <path d="M134 29 C102 133 110 258 136 348 Q92 202 119 79Z" fill="#0a080b" stroke="none"/>
     </g>
     <g>
-      <animateTransform attributeName="transform" type="rotate" dur="8s" repeatCount="indefinite"
-        keyTimes="0;.132;.16;.187;.22;.505;.53;.554;.591;1"
-        values="0 562 209;0 562 209;3.3 562 209;-.8 562 209;0 562 209;0 562 209;5 562 209;-1.4 562 209;0 562 209;0 562 209"/>
       <path fill="url(#ear)" stroke-width="11.5" d="M395 241 C436 147 488 57 532-2
          Q537-8 548-1 C613 58 675 173 706 298 L584 345Z"/>
       <path fill="#fffefd" stroke="none" d="M534 6 Q537-1 542 2 Q637 94 696 280 L495 237 Q498 111 534 6Z"/>
@@ -188,7 +151,6 @@
         Q595 146 610 171 L609 195 Q639 202 640 272Z"/>
       <path d="M532 1 Q504 104 501 218 L495 220 Q498 98 532 1Z" fill="#150f12" stroke="none"/>
     </g>
-
     <!-- Rear locks, cheeks and eyes. -->
     <path fill="url(#under)" stroke-width="7" d="M157 512 Q45 724 151 764 L248 710 L682 659 L741 720 Q859 639 690 485 L302 296Z"/>
     <path d="M128 655 L140 729 L115 687Z M727 570 Q771 617 765 654 L787 591Z" stroke="none" fill="#c89d5a"/>
@@ -205,7 +167,6 @@
     <path d="M472 759 Q495 739 507 751" stroke-width="6.5"/>
     <path d="M366 589 Q382 603 419 619 L413 629 Q378 629 366 589Z"
           fill="#f4e5bf" stroke="#93743f" stroke-width="3.8"/>
-
     <!-- Cream hair, with the hood's stepped shadow and the split centre fringe. -->
     <path fill="url(#fringe)" stroke-width="5.8"
       d="M180 502 L287 331 L510 258 L699 335 L730 513 L647 561
@@ -225,11 +186,8 @@
     <path d="M510 595 Q531 583 552 561 Q551 596 518 615 L515 608 Q537 596 544 575 L514 600Z"
           fill="#856330" stroke="none"/>
     <path d="M519 601 L544 579 L526 602Z" fill="#fff7d5" stroke="none"/>
-
     <!-- The twin tails hang from enamel rings. -->
     <g>
-      <animateTransform attributeName="transform" type="rotate" values="0 232 845;5 232 845;-3 232 845;0 232 845"
-         dur="4s" keyTimes="0;.3;.76;1" calcMode="spline" keySplines=".27 .46 .35 1;.4 0 .57 1;.5 0 .7 .56" repeatCount="indefinite"/>
       <path d="M209 849 Q190 900 153 923 Q152 938 187 946 Q194 969 210 982 L237 962 L260 971 L275 948 L293 945 L308 929 Q278 889 266 855Z"
             fill="url(#lock)" stroke-width="9"/>
       <path d="M159 925 Q194 944 218 912 Q229 940 265 929 Q284 928 298 935 L288 942 L272 944 L259 964 L236 957 L210 975 L192 943Z"
@@ -237,8 +195,6 @@
       <path d="M204 897 L220 917 L217 902 L247 909 L241 891Z" fill="#ffeebd" stroke="none"/>
     </g>
     <g>
-      <animateTransform attributeName="transform" type="rotate" values="0 688 808;4 688 808;-4 688 808;0 688 808"
-         dur="4s" keyTimes="0;.37;.8;1" calcMode="spline" keySplines=".27 .46 .35 1;.4 0 .57 1;.5 0 .7 .56" repeatCount="indefinite"/>
       <path d="M661 818 L624 896 L647 902 L659 928 L686 917 L712 933 Q723 928 731 904 Q751 902 765 890 Q739 857 715 810Z"
             fill="url(#lock)" stroke-width="9"/>
       <path d="M631 892 Q672 894 685 879 C714 909 711 850 723 866 Q727 883 754 890 L729 900 L712 927 L688 911 L662 923 L650 898Z"
@@ -261,7 +217,6 @@
     <path d="M659 660 L676 565 L690 598 L706 584 L684 627 L676 608Z" fill="#fffef8" stroke="none"/>
     <use xlink:href="#clasp" transform="translate(235 845) rotate(5)"/>
     <use xlink:href="#clasp" transform="translate(692 804) rotate(-12) scale(.97)"/>
-
     <!-- Red hood. Heavy outside contour, fine stepped seam against the hair. -->
     <path fill="url(#cape)" stroke="none"
       d="M3 648 Q29 511 74 415 L182 326 Q229 274 301 237
@@ -283,12 +238,8 @@
     <path d="M165 540 L201 454 L238 500Z M254 419 Q260 383 271 358 L315 394Z M368 326 Q382 291 403 265 L453 316Z"
           fill="#782326" stroke="#8e2423" stroke-width="2.5"/>
     <path d="M278 507 L163 581 M350 355 L512 338 M658 476 L589 430" stroke="#f66e51" stroke-width="2.8" opacity=".76"/>
-
     <!-- Striped cord and the folded black and silver ribbon. -->
     <g>
-      <animateTransform attributeName="transform" type="rotate" dur="8s" repeatCount="indefinite"
-        keyTimes="0;.12;.166;.21;.242;.69;.73;.78;1"
-        values="0 218 355;0 218 355;3.8 218 355;-1 218 355;0 218 355;0 218 355;2.3 218 355;0 218 355;0 218 355"/>
       <path fill="url(#ribbon)" stroke-width="7" d="M79 365 Q76 338 60 351 C20 372-3 439 23 456 Q34 435 69 436 L115 411Z"/>
       <path fill="url(#metal)" stroke-width="3" d="M71 358 Q27 407 36 438 L22 454 Q-5 421 53 358 Q67 344 71 358Z"/>
       <path d="M110 336 C76 303 21 462 102 490 Q110 493 110 477 Q110 462 171 428

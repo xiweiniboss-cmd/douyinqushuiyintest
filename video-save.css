@@ -46,27 +46,16 @@
   overflow: visible;
   border-radius: inherit;
   background: var(--jx-stream);
-  transition: width .24s linear;
 }
 @starting-style {
   .jx-track > .jx-fill:not([aria-valuenow="100"]) { width: 0 !important; }
 }
-/* Two independently moving layers of light on the filled part. */
 .jx-track > .jx-fill::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background:
-    radial-gradient(circle at 9px 4px, white 1.2px, transparent 1.9px) 0 0 / 53px 100%,
-    radial-gradient(ellipse 5px 1.1px at 33px 8px, #ffffffcf, transparent) 0 0 / 53px 100%,
-    radial-gradient(circle at 43px 5px, var(--jx-particle, #a7ffffbb) 1px, transparent 2px) 0 0 / 79px 100%,
-    radial-gradient(circle at 20px 9px, var(--jx-speck, #d2ffffb5) .8px, transparent 1.5px) 0 0 / 79px 100%,
-    linear-gradient(110deg, transparent 32%, #ffffff38 49%, transparent 64%) 0 0 / 158px 100%;
-  animation: jx-flow 1.7s linear infinite;
-}
-@keyframes jx-flow {
-  to { background-position: 159px 0, 159px 0, 79px 0, 79px 0, 158px 0; }
+  background: linear-gradient(110deg,transparent 25%,#ffffff4d,transparent 75%);
 }
 .jx-track > .jx-fill:not([aria-valuenow])::before {
   width: 100cqw;
@@ -89,7 +78,6 @@
   --jx-frames: 8;
   --jx-cycle: .68s;
   background-image: url("/closure-walk.svg");
-  filter: drop-shadow(0 0 1px #bbfbff) drop-shadow(0 2px 2px #231b573d);
 }
 :root[data-skin="rossi"] #jx-video-save {
   --jx-ink: var(--jx-text, #103861);
@@ -115,7 +103,6 @@
   --jx-width: 65px;
   --jx-edge: 18px;
   background-image: url("/rossi-walk.svg");
-  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 2px 2px #8a18313d);
 }
 :root:is([data-skin="closure"], [data-skin="rossi"]) .jx-track:not([hidden]) {
   margin-top: 88px;
@@ -141,7 +128,6 @@
 }
 .jx-track > .jx-fill[data-arriving="long"] {
   --jx-fade-delay: .7s;
-  transition-duration: .68s;
 }
 :root:is([data-skin="closure"], [data-skin="rossi"]) .jx-track > .jx-fill[data-arriving]::after {
   animation: var(--jx-walk), jx-depart .2s var(--jx-fade-delay, .32s) forwards;

@@ -74,7 +74,7 @@
   --jx-radius-card: 8px;
   --jx-radius-panel: 8px;
 }
-:is([data-skin="closure"],[data-skin="dark"]) :is(.link,footer a,.cl-prompt-name,.cl-chat-head-title) {
+:is([data-skin="closure"],[data-skin="dark"]) :is(.link,footer a,.cl-prompt-name) {
   color: var(--jx-accent-text);
 }
 :is([data-skin="closure"],[data-skin="dark"]) :is(#errorMsg,#mediaStatus) { color: var(--jx-negative); }

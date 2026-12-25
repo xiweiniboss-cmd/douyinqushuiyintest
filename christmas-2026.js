@@ -3,14 +3,12 @@
   const start = Date.parse('2026-12-25T00:00:00+08:00');
   const end = Date.parse('2027-01-02T00:00:00+08:00');
   const key = 'christmas-2026:hide';
-  let timer, host, dialog, style;
+  let timer, host, dialog;
   function mount() {
+    document.documentElement.classList.add('holiday-active');
     host = document.createElement('div');
     host.id = 'christmas-2026';
     const root = host.attachShadow({mode:'open'});
-    style = document.createElement('style');
-    style.textContent = '.jx-quota, .quota-chip, #quotaNote {display:none!important}';
-    document.head.append(style);
     const loop = '<svg class="loop" aria-hidden="true" viewBox="0 0 44 24"><path pathLength="100" d="M22 12C17 5 14 3 10 3C-1 3 -1 21 10 21C18 21 26 3 34 3C45 3 45 21 34 21C30 21 27 19 22 12Z"/><path class="glint" pathLength="100" d="M22 12C17 5 14 3 10 3C-1 3 -1 21 10 21C18 21 26 3 34 3C45 3 45 21 34 21C30 21 27 19 22 12Z"/></svg>';
     root.innerHTML = `
       <style>
@@ -22,9 +20,8 @@
         button{font:inherit;font-weight:600;cursor:pointer;justify-content:center;border:0;color:inherit;min-height:44px;background:none;padding:0;gap:6px}
         button:focus-visible,input:focus-visible{outline:3px solid #9670ed;outline-offset:2px}
         .quota{white-space:nowrap;font-weight:550;font-size:clamp(13px,3.7vw,15px)}
-        .loop{width:35px;fill:none;stroke:#b294fa;stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 1px 2px #8857ec40)}
-        .glint{stroke:#e8dbff;stroke-dasharray:12 88;animation:orbit 2.4s linear infinite}
-        @keyframes orbit{to{stroke-dashoffset:-100}}
+        .loop{width:35px;fill:none;stroke:#b294fa;stroke-width:4;stroke-linecap:round}
+        .glint{stroke:#e8dbff;stroke-dasharray:12 88}
         @media(prefers-reduced-motion:reduce){.glint{display:none}}
         .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
         dialog{margin:auto;padding:0;width:min(360px,92vw);max-height:90dvh;border:0;border-radius:24px;text-align:center;background:#fff;color:#31244a;box-shadow:0 18px 72px #140c3640}
@@ -70,7 +67,7 @@
         else localStorage.removeItem(key);
       } catch {}
     };
-    document.body.prepend(host);
+    document.getElementById('holiday-slot').appendChild(host);
     if (!check.checked) dialog.showModal();
   }
   function sync() {
@@ -81,7 +78,7 @@
     } else if (host) {
       dialog.close();
       host.remove();
-      style.remove();
+      document.documentElement.classList.remove('holiday-active');
       host = null;
     }
     if (now < end) timer = setTimeout(sync, Math.min(2147483647, (now < start ? start : end) - now));

@@ -26,7 +26,7 @@
   group.setAttribute('aria-label','人物动效');
   const stage=make('div','cl-motion-stage',host);
   stage.setAttribute('aria-hidden','true');
-  const actor=make('canvas','cl-motion-actor',stage);
+  let actor=make('canvas','cl-motion-actor',stage);
   stage.append(canvas);
   const dialog=make('dialog','cl-motion-detail',document.body);
   dialog.setAttribute('aria-label','可露希尔动态特写');
@@ -57,7 +57,7 @@
   });
   let render,loading=false,failed=false,visible=false,sizeDirty=true;
   let mode=preferred(),prev=0,time=0,width,height,size,cx,cy,id;
-  let view, nextGLCheck=0;
+  let view;
   function resize(){
     const phone=matchMedia(legacy?'(max-width:840px)':'(max-width:959px)').matches;
     const ratio=Math.min(devicePixelRatio,1.6);
@@ -78,22 +78,41 @@
     if(failed)return;
     failed=true;stage.classList.remove('cl-live');
     cancelAnimationFrame(id);
-    render=null;
+    release();
     group.hidden=true;
     if(dialog.open)dialog.close();
     if(actor.parentNode!==stage)stage.prepend(actor);
   }
   canvas.addEventListener('contextlost',failedLoad);
-  actor.addEventListener('webglcontextlost',failedLoad);
+  function lost(event) {
+    if (event.target === actor) failedLoad();
+  }
+  actor.addEventListener('webglcontextlost',lost);
+  function release(){
+    if(!loading && !render)return;
+    const previous=actor;
+    previous.removeEventListener('webglcontextlost',lost);
+    actor=document.createElement('canvas');
+    actor.id='cl-motion-actor';
+    actor.addEventListener('webglcontextlost',lost);
+    previous.remove();
+    stage.prepend(actor);
+    loading=false;
+    render=null;
+    sizeDirty=true;
+    canvas.width=canvas.height=1;
+    previous.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
   async function init(){
     loading=true;
+    const target=actor;
     try{
-      const draw=await renderer(actor);
-      if(failed)return;
+      const draw=await renderer(target);
+      if(failed || target!==actor)return;
       if(!draw)return failedLoad();
       render=draw;
       sync();
-    }catch{failedLoad()}
+    }catch{if(target===actor)failedLoad()}
   }
   function sync(){
     if(failed)return;
@@ -103,10 +122,9 @@
     mode=preferred();
     buttons.slice(0,3).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===mode)));
     if(!active||!mode||dialog.open)stage.classList.remove('cl-live');
-    if(!active||document.hidden||!(dialog.open||(visible&&mode)))return;
+    if(!active||(!mode&&!dialog.open)){release();return;}
+    if(document.hidden||!(dialog.open||(visible&&mode)))return;
     if(!render){if(!loading)init();return;}
-    // Check the first draw after resize, detail changes or resume, even without another RAF.
-    nextGLCheck=0;
     prev=performance.now()-35;frame(performance.now());
   }
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(stage);
@@ -119,15 +137,25 @@
   const TAU = Math.PI*2;
   const colors=['#64ffef','#ff6574','#b19aff','#fff6df'];
   const rand=(n)=> Math.abs((Math.sin(n*157.34+19)*9317.33)%1);
-  const motes=Array.from({length:108},(_,i)=>({
+  const motes=Array.from({length:48},(_,i)=>({
     x:(rand(i)-.49)*.9, y:rand(i+101), v:.026+rand(i+85)*.065,
     r:rand(i+12)*1.6+.5,c:colors[i%4],s:rand(i+124)*TAU
   }));
+  const glowSprites=new Map();
   function halo(x,y,r,color,strength){
-    let g=ctx.createRadialGradient(x,y,0,x,y,r);
-    g.addColorStop(0,color);g.addColorStop(1,color+'00');
-    ctx.globalAlpha=strength;ctx.fillStyle=g;
-    ctx.fillRect(x-r,y-r,2*r,2*r);
+    let glow=glowSprites.get(color);
+    if(!glow){
+      glow=document.createElement('canvas');
+      glow.width=glow.height=128;
+      const brush=glow.getContext('2d');
+      const g=brush.createRadialGradient(64,64,0,64,64,64);
+      g.addColorStop(0,color);g.addColorStop(1,color+'00');
+      brush.fillStyle=g;
+      brush.fillRect(0,0,128,128);
+      glowSprites.set(color,glow);
+    }
+    ctx.globalAlpha=strength;
+    ctx.drawImage(glow,x-r,y-r,2*r,2*r);
   }
   function frame(now) {
     if(failed)return;
@@ -152,7 +180,7 @@
     halo(214,-176,115,'#4372ff',(.32-.2*pulse)*gain);
     ctx.save();ctx.translate(-6,-95);
     for (const [radius,rate,color] of [[132,.33,'#ff9a90'],[145,-.31,'#66f8ff'],[175,.105,'#af9bff']]){
-      for(let k=0;k<64;k++){
+      for(let k=0;k<64;k+=2){
         const a=Math.PI+((k/64+t*rate*.12)%1+1)%1*Math.PI;
         const length=k%16===0?.33:k%8===0?.07:.009;
         const fade=Math.min(1,(a-Math.PI)*3,(TAU-a)*3);
@@ -195,7 +223,7 @@
   sync();
   async function renderer(canvas){
  const gl=canvas.getContext('webgl',{alpha:true,antialias:false,preserveDrawingBuffer:false});
- if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<2392)return;
+ if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<1024)return;
  function checkGL(){
   if(failed||gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL unavailable');
  }
@@ -275,7 +303,12 @@
  }`);
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);
- const loc=x=>gl.getUniformLocation(prog,x),set=(x,v)=>gl.uniform1f(loc(x),v);
+ const uniforms=new Map();
+ const loc=x=>{
+  if(!uniforms.has(x))uniforms.set(x,gl.getUniformLocation(prog,x));
+  return uniforms.get(x);
+ };
+ const set=(x,v)=>gl.uniform1f(loc(x),v);
  const p=gl.getAttribLocation(prog,'p');
  gl.enableVertexAttribArray(p);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -303,7 +336,7 @@
   const im=new Image(); im.src=url; await im.decode();return im;
  }));
  checkGL();
- const plate=part(bg,-220,-380,1280,1280,1,1),actor=part(fg,0,0,720,560,240,187);
+ const plate=part(bg,-220,-380,1280,1280,1,1),actor=part(fg,0,0,720,560,32,24);
  return (t,level=1,view=[-220,-380,1280,1280])=>{
   gl.viewport(0,0,canvas.width,canvas.height);
 
@@ -313,11 +346,7 @@
   const d=Math.min(...[1.45,4.04,4.36,6.97].map(at=>Math.abs(t%8-at)));
   let b=Math.min(1,Math.max(0,(.127-d)/.086));
   set('front',1);set('blink',level?b*b*(3-2*b):0);actor();
-  const now=performance.now();
-  if(now>=nextGLCheck){
-   checkGL();
-   nextGLCheck=now+250;
-  }
+
  };
   }
 })();

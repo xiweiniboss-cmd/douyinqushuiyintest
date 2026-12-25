@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html data-holiday="2026" lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,10 +22,13 @@
 <meta name="twitter:image" content="https://douyinqushuiyin.pages.dev/og.png">
 <link rel="stylesheet" href="jiexi.css">
 <link rel="stylesheet" href="/skins.css">
-<link rel="stylesheet" href="/coast.css?v=pet3">
-<script src="/skins.js?v=perf1"></script>
-<script defer src="/video-save.js?v=11"></script>
-<script defer fetchpriority="high" src="/coast.js?v=perf1"></script>
+<link rel="stylesheet" href="/coast.css?v=layout2">
+<script src="/skins.js?v=perf2"></script>
+<script defer src="/video-save.js?v=12"></script>
+<script defer fetchpriority="high" data-coast-placeholder="粘贴抖音链接或分享文字…" src="/coast.js?v=layout2"></script>
+</head>
+<body>
+<div id="holiday-slot"></div>
 <script id="jx-device">
 // 防滥用设备 ID：首次访问时在本机浏览器生成一个随机 UUID，解析时放在请求头 X-Device-Id
 var jxDeviceUuid = (function () {
@@ -49,7 +52,7 @@ var jxDeviceUuid = (function () {
 // 设备指纹（尽力而为，不用第三方库）：canvas 渲染 + 屏幕尺寸/色深 + 时区 + 语言 + CPU 核数 + 平台 + UA
 // 拼起来算 SHA-256，取前 32 位十六进制，放在请求头 X-Device-Fp。算不出来（老浏览器 / 非 https）就不带。
 var jxDeviceFp = '';
-(function () {
+function prepareDeviceFp() {
   try {
     if (!window.crypto || !crypto.subtle || !window.TextEncoder) return;
     var parts = [];
@@ -77,7 +80,10 @@ var jxDeviceFp = '';
       jxDeviceFp = hex;
     }, function () {});
   } catch (e) {}
-})();
+}
+// Keep canvas readback off the initial render path.
+if (window.requestIdleCallback) window.requestIdleCallback(prepareDeviceFp, {timeout: 2000});
+else window.addEventListener('load', function () { setTimeout(prepareDeviceFp, 0); }, {once:true});
 function jxParseHeaders(h) {
   h = h || {};
   if (jxDeviceUuid) h['X-Device-Id'] = jxDeviceUuid;
@@ -85,13 +91,7 @@ function jxParseHeaders(h) {
   return h;
 }
 </script>
-<script defer src="/christmas-2026.js"></script>
-</head>
-<body>
   <div class="coast-only coast-scene">
-    <div class="coast-only coast-film" aria-hidden="true">
-      <video id="coastPortrait" data-src="/rossi-motion.mp4" data-mobile-src="/rossi-mobile.mp4" muted loop playsinline preload="none" disablepictureinpicture tabindex="-1"></video>
-    </div>
     <header class="topbar">
       <svg class="coast-only coast-logo" width="40" height="40" aria-hidden="true" viewBox="0 0 40 40">
         <rect width="40" height="40" rx="10" fill="#101017"/><g transform="translate(6.82 5.06) scale(0.103)"><path fill="#fe2c55" d="M189.72 104.421c18.678 13.345 41.56 21.197 66.273 21.197v-47.53a67 67 0 0 1-13.918-1.456v37.413c-24.711 0-47.59-7.851-66.272-21.195v96.996c0 48.523-39.356 87.855-87.9 87.855c-18.113 0-34.949-5.473-48.934-14.86c15.962 16.313 38.222 26.432 62.848 26.432c48.548 0 87.905-39.332 87.905-87.857v-96.995zm17.17-47.952c-9.546-10.423-15.814-23.893-17.17-38.785v-6.113h-13.189c3.32 18.927 14.644 35.097 30.358 44.898M69.673 225.607a40 40 0 0 1-8.203-24.33c0-22.192 18.001-40.186 40.21-40.186a40.3 40.3 0 0 1 12.197 1.883v-48.593c-4.61-.631-9.262-.9-13.912-.801v37.822a40.3 40.3 0 0 0-12.203-1.882c-22.208 0-40.208 17.992-40.208 40.187c0 15.694 8.997 29.281 22.119 35.9"/><path fill="#fff" d="M175.803 92.849c18.683 13.344 41.56 21.195 66.272 21.195V76.631c-13.794-2.937-26.005-10.141-35.186-20.162c-15.715-9.802-27.038-25.972-30.358-44.898h-34.643v189.843c-.079 22.132-18.049 40.052-40.21 40.052c-13.058 0-24.66-6.221-32.007-15.86c-13.12-6.618-22.118-20.206-22.118-35.898c0-22.193 18-40.187 40.208-40.187c4.255 0 8.356.662 12.203 1.882v-37.822c-47.692.985-86.047 39.933-86.047 87.834c0 23.912 9.551 45.589 25.053 61.428c13.985 9.385 30.82 14.86 48.934 14.86c48.545 0 87.9-39.335 87.9-87.857z"/><path fill="#25f4ee" d="M242.075 76.63V66.516a66.3 66.3 0 0 1-35.186-10.047a66.47 66.47 0 0 0 35.186 20.163M176.53 11.57a68 68 0 0 1-.728-5.457V0h-47.834v189.845c-.076 22.13-18.046 40.05-40.208 40.05a40.06 40.06 0 0 1-18.09-4.287c7.347 9.637 18.949 15.857 32.007 15.857c22.16 0 40.132-17.918 40.21-40.05V11.571zM99.966 113.58v-10.769a89 89 0 0 0-12.061-.818C39.355 101.993 0 141.327 0 189.845c0 30.419 15.467 57.227 38.971 72.996c-15.502-15.838-25.053-37.516-25.053-61.427c0-47.9 38.354-86.848 86.048-87.833"/></g>
@@ -129,6 +129,34 @@ function jxParseHeaders(h) {
         <h1><span class="coast-only coast-title "><span class="platform">抖音<svg aria-hidden="true" viewBox="0 0 100 80"><path d="M6 49Q11 0 20 2Q28 1 13 50ZM33 53Q68 6 72 18Q77 23 39 59ZM49 70Q99 47 96 65Q95 70 50 78Z"/></svg></span><br>无水印解析</span></h1>
         <p class="coast-only coast-sub"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="m3.5 18 5-5 3 3 4.5-5 5 5"/></svg>高清图集<i></i><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></svg>作品视频<i></i><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.6 7M3 5v5h5m4-3v5l3 2"/></svg>历史记录</p>
       </section>
+
+      <div class="card jx-work work-card">
+        <div class="coast-only" data-coast-head>
+        <!-- shared coast label -->
+        <div class="coast-label">
+          <label class="link-label" for="urlInput"><span class="coast-only"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 1-3 3a4.3 4.3 0 0 0 6 6l3-3m-4-8 3-3a4.3 4.3 0 0 1 6 6l-3 3"/></svg></span>作品分享链接</label>
+          <button class="coast-only" id="coastHelp" type="button" aria-controls="coastGuide" aria-expanded="false">如何复制链接<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1.5 1-1.5 1.5-1.5 2.5m0 3v.1"/></svg></button>
+        </div>
+        <p id="coastGuide" class="coast-only" hidden>打开作品，点击分享按钮，选择「复制链接」，再回到这里粘贴。也可以直接复制浏览器地址栏中的链接。</p>
+        <!-- end shared coast label -->
+        <div class="input-shell">
+          <textarea id="urlInput" placeholder="粘贴抖音分享链接，或整段分享文字" class="coast-entry"></textarea>
+          <div class="input-tools"><button type="button" id="coastClear">清空</button><button type="button" class="btn ghost" id="pasteBtn">粘贴</button></div>
+        </div>
+        </div>
+        <button type="button" class="btn coast-go" id="parseBtn"><span class="press-label">开始解析</span></button>
+        <label class="jx-input-label" for="urlInput">分享文字或链接</label>
+        <div class="jx-field">
+          <template data-coast-home="input"></template>
+          <div class="jx-field-tools">
+            <template data-coast-home="paste"></template>
+          </div>
+        </div>
+        <template data-coast-home="parse"></template>
+        <div id="tsParseWidget"></div>
+        <p class="hint">请仅保存你自己的作品，或已获授权保存的内容。<span class="coast-hide coast-instructions"><br>在抖音 App 点「分享」，再点「复制链接」，把整段文字粘到这里</span><br>只解析公开作品，请勿用于侵权</p>
+        <div class="coast-only coast-stats"><p class="jx-count">本站已解析 <b id="parseCount">-</b> 次</p><p class="jx-quota">本站今日剩余成功解析 <b id="quotaCount">-</b> 次</p><small id="quotaNote" role="status"></small></div>
+      </div>
     </div>
   </div>
 
@@ -142,30 +170,19 @@ function jxParseHeaders(h) {
       <div class="jx-brand-name">抖音解析</div>
       <div class="jx-brand-sub">无水印下载</div>
     </div>
-    <p class="jx-quota">本站今日剩余成功解析 <b id="quotaCount">-</b> 次</p>
+    <template data-coast-home="quota"></template>
   </header>
-  <small id="quotaNote" role="status"></small>
+  <template data-coast-home="note"></template>
 
   <section class="jx-hero">
     <div class="jx-lead">
       <div class="jx-copy">
         <h1>保存无水印的<br>抖音视频</h1>
         <p class="jx-sub">复制抖音里的分享链接，粘到下面。公开的视频和图集都会去掉水印，再存到这台设备。</p>
-        <p class="jx-count">本站已解析 <b id="parseCount">-</b> 次</p>
+        <template data-coast-home="count"></template>
       </div>
 
-      <div class="card jx-work">
-        <label class="jx-input-label" for="urlInput">分享文字或链接</label>
-        <div class="jx-field">
-          <textarea id="urlInput" placeholder="粘贴抖音分享链接，或整段分享文字"></textarea>
-          <div class="jx-field-tools">
-            <button type="button" class="btn ghost" id="pasteBtn">粘贴</button>
-          </div>
-        </div>
-        <button type="button" class="btn" id="parseBtn"><span class="press-label">开始解析</span></button>
-        <div id="tsParseWidget"></div>
-        <p class="hint">请仅保存你自己的作品，或已获授权保存的内容。<span class="coast-hide coast-instructions"><br>在抖音 App 点「分享」，再点「复制链接」，把整段文字粘到这里</span><br>只解析公开作品，请勿用于侵权</p>
-      </div>
+      <template data-coast-home="work"></template>
     </div>
 
     <aside class="jx-moment" aria-hidden="true">
@@ -243,7 +260,7 @@ function jxParseHeaders(h) {
     <div class="jxh-msg" id="jxhMsg" aria-live="polite"></div>
   </section>
 
-  <footer>解析仅供个人学习交流<br>请勿传播他人原创作品<br><a href="javascript:void(0)" id="diagLink">网络诊断</a><br><span class="jx-privacy">为防滥用，本站会记录解析链接、IP、归属地和设备标识与特征，保留 30 天。</span><br><button type="button" id="rightsComplaint">版权投诉</button>
+  <footer>解析仅供个人学习交流<br>请勿传播他人原创作品<br><span class="jx-privacy">为防滥用，本站会记录解析链接、IP、归属地和设备标识与特征，保留 30 天。</span><br><button type="button" id="rightsComplaint">版权投诉</button>
     <details><summary>隐私说明</summary><p>服务器使用设备 ID 和根据浏览器及屏幕特征生成的指纹来限制滥用。清空历史仅删除本浏览器保存的解析历史。如需查询或申请删除服务器记录，请点击右下角可露希尔桌宠发起在线反馈并告知站点、解析时间。</p></details></footer>
   <fieldset id="skins">
     <legend>切换显示皮肤</legend>
@@ -260,17 +277,6 @@ function jxParseHeaders(h) {
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
-// 设备ID（防换IP刷次数）：首次访问生成，存 localStorage
-var deviceId = (function(){
-  try {
-    var id = localStorage.getItem('device_id');
-    if (!id) {
-      id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-      localStorage.setItem('device_id', id);
-    }
-    return id;
-  } catch(e){ return ''; }
-})();
 
   var urlInput = $('urlInput'), parseBtn = $('parseBtn'), loading = $('loading'),
       errBox = $('err'), resultBox = $('result'), mediaBox = $('mediaBox'),
@@ -296,14 +302,6 @@ var deviceId = (function(){
   // 由 Worker 代为设置 Referer 头下载后转交前端。
   function dlProxy(u, filename, inline){
     return '/api/dl?url=' + encodeURIComponent(u) + '&filename=' + encodeURIComponent(filename || 'video.mp4') + (inline ? '&inline=1' : '');
-  }
-  function dyFetch(u, filename){
-    return fetch(dlProxy(u, filename));
-  }
-  // 诊断用：直接请求，验证浏览器 referrer 选项行为
-  var DY_REFERER = 'https://www.douyin.com/';
-  function rawDyFetch(u){
-    return fetch(u, { referrer: DY_REFERER, referrerPolicy: 'unsafe-url' });
   }
   function fileName(base, ext){
     return 'douyin_' + String(base).replace(/[^\w\-]+/g, '_').slice(0, 40) + '.' + ext;
@@ -338,9 +336,15 @@ var deviceId = (function(){
   // 上游不给总长度时退化为"已接收 X MB"显示
   // 探测只用于选择下载方式。每个候选地址都按实际响应重新限量。
   var mediaVersion = 0, cancelRead = null;
+  function releaseDownload(){
+    var button = $('dlBtn');
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  }
   function changeMedia(){
     mediaVersion++;
-    if (cancelRead) { cancelRead(); resetParseBtn(); }
+    if (cancelRead) cancelRead();
+    releaseDownload();
     window.JxVideoSave?.reset?.();
     __hkHideBtn();
     hideDlProg();
@@ -425,7 +429,8 @@ var deviceId = (function(){
     a.href = objUrl; a.download = file.name;
     document.body.appendChild(a); a.click();
     if (/^video\//.test(file.type)) window.JxVideoSave?.report?.('save');
-    setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(objUrl); }, 60000);
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(objUrl); }, 5000);
   }
   function __hkCanShare(file){
     try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch(e){ return false; }
@@ -510,14 +515,14 @@ var deviceId = (function(){
     var idx = 0;
     var errLog = [];
     var version = changeMedia();
-    setParseBtn('正在准备下载…', true);
+    $('dlBtn').disabled = true;
+    $('dlBtn').setAttribute('aria-busy', 'true');
 
     function tryNext(){
       if(idx >= urls.length){
         window.JxVideoSave?.taskResult?.('failed',taskStarted);
-        resetParseBtn();
+        releaseDownload();
         hideDlProg();
-        window._dyDebugUrls = urls;
         showError('一键下载失败，各地址错误如下：\n' + errLog.join('\n') +
           '\n\n如果开着 VPN，请先关掉再试：抖音 CDN 可能限制境外 IP 访问。\n' +
           'iPhone 还要检查「设置 → Apple ID → iCloud → 专用代理」是否开着，开着也会导致 403。\n' +
@@ -535,11 +540,11 @@ var deviceId = (function(){
       fetchBlobProgress(dlProxy(u, curName), setDlProg, null, idx === 1 && hint || {}).then(function(blob){
         if (version !== mediaVersion) return;
         if (!blob) {
-          hideDlProg(); resetParseBtn();
+          hideDlProg(); releaseDownload();
           if(!window.JxVideoSave?.large?.(dlProxy(u,curName),curName)) nativeDownload(u, curName);
           return;
         }
-        resetParseBtn();
+        releaseDownload();
         pendingKey = key;
         __hkSave(blob, filename);
         completeDlProg();
@@ -551,16 +556,6 @@ var deviceId = (function(){
       });
     }
     tryNext();
-  }
-
-  // 预览（图片）：经 /api/dl 代理取 blob，再转成本地 URL；视频预览不再走 blob，直接流式播放
-  function blobUrl(u, filename){
-    return dyFetch(u, filename).then(function(res){
-      if(!res.ok) throw new Error('HTTP ' + res.status);
-      return res.blob();
-    }).then(function(blob){
-      return URL.createObjectURL(blob);
-    });
   }
 
   // 大文件分界：超过 BIG_DL 交给浏览器，大小未知时由下载组件限量读取；
@@ -614,7 +609,7 @@ var deviceId = (function(){
         if(ready && !failed && !v.paused) armWatch(PREVIEW_TIMEOUT, '播放卡住了，网络可能不稳定。可以点下面重新加载，或直接下载。');
       });
     });
-    ['playing', 'canplay', 'timeupdate', 'seeked', 'pause'].forEach(function(ev){
+    ['playing', 'canplay', 'seeked', 'pause'].forEach(function(ev){
       v.addEventListener(ev, function(){ if(ready && !failed) clearPrevTimer(); });
     });
     function load(){
@@ -691,14 +686,7 @@ var deviceId = (function(){
         };
         img.src = src;
         grid.appendChild(img);
-        img.onclick = function(){
-          blobUrl(src, fname).then(function(objUrl){
-            var a = document.createElement('a');
-            a.href = objUrl; a.download = fname;
-            document.body.appendChild(a); a.click();
-            setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(objUrl); }, 2000);
-          }).catch(function(){ showError('图片下载失败，请稍后重试。'); });
-        };
+        img.onclick = function(){ nativeDownload(src, fname); };
       });
       var tip = document.createElement('div');
       tip.className = 'hint';
@@ -710,26 +698,10 @@ var deviceId = (function(){
     resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  // 网络诊断：验证 fetch 的 referrer 选项是否真的发出了 Referer 头（直接请求，不走代理）
-  $('diagLink').onclick = function(){
-    showError('诊断中…正在请求 httpbin.org/headers');
-    rawDyFetch('https://httpbin.org/headers').then(function(res){
-      return res.json();
-    }).then(function(j){
-      var h = j.headers || {};
-      var referer = h.Referer || h.referer || '(无)';
-      var ua = (h['User-Agent'] || '').slice(0, 60);
-      showError('诊断结果：\n对方收到的 Referer：' + referer + '\nUser-Agent：' + ua +
-        '\n\n如果 Referer 显示"无"或不是 https://www.douyin.com/，说明浏览器没发出该头，这就是下载 403 的原因。');
-    }).catch(function(e){
-      showError('诊断请求失败：' + (e.message || '网络错误'));
-    });
-  };
-
   /* 解析区人机验证：与反馈共用 JxTs 的一次脚本加载（重复引入会卡死组件） */
 
   /* 人机验证（懒加载）：首屏不加载 Turnstile，输入时预取脚本，提交时才渲染。
-     站点公钥从 /api/turnstile-key 取；后端没配公钥时返回空，这里就直接放行（后端也不会校验）。
+     站点公钥由 /api/turnstile-key 下发，是否允许解析由服务端验证配置和令牌后决定。
      脚本全页只加载一次（重复引入会卡死组件）；每个需要验证的位置用 JxTs.make() 各自一个组件。 */
   var JxTs = (function(){
     var keyP = null, scriptP = null;
@@ -788,7 +760,6 @@ var deviceId = (function(){
         });
       }
       // token 只能用一次：请求发出后重置，下次会重新验证（通常无感自动完成）
-      function used(){ if (wid !== null) { try { turnstile.reset(wid); } catch (e) {} } }
       function remove(){
         generation++;
         waiters = [];
@@ -797,11 +768,11 @@ var deviceId = (function(){
         wid = null;
         document.getElementById(boxId).style.display = 'none';
       }
-      return { token: token, used: used, remove: remove };
+      return { token: token, remove: remove };
     }
     return { siteKey: siteKey, script: script, make: make };
   })();
-  
+
   var JxTsParse = JxTs.make('tsParseWidget');
   // 只预热公钥和脚本，不提前渲染验证组件或提交链接。
   function warmVerification(){
@@ -810,67 +781,26 @@ var deviceId = (function(){
   document.getElementById('urlInput').addEventListener('focus', warmVerification, { once: true });
   document.getElementById('pasteBtn').addEventListener('pointerdown', warmVerification, { once: true });
 
-  /* 旧反馈表单已替换为可露希尔桌宠在线反馈（pet-chat.js） */
-
   /* 本站解析次数 */
   fetch('/api/stats').then(function(r){ return r.json(); }).then(function(j){
     $('parseCount').textContent = (j && j.ok && typeof j.parseCount === 'number') ? j.parseCount : '-';
   }).catch(function(){});
 
-  /* 按压动画：按下立刻缩、至少保持 90ms 让快点也看得见，松开弹簧回弹 + 从手指位置扩散的光圈 */
-  (function(){
-    var downAt = 0, pressed = false, relTimer = null;
-    function press(e){
-      if(parseBtn.disabled) return;
-      pressed = true; downAt = Date.now();
-      clearTimeout(relTimer);
-      parseBtn.classList.remove('is-release');
-      parseBtn.classList.add('is-pressed');
-      var r = parseBtn.getBoundingClientRect();
-      var x = (e && e.clientX != null ? e.clientX : r.left + r.width / 2) - r.left;
-      var y = (e && e.clientY != null ? e.clientY : r.top + r.height / 2) - r.top;
-      var d = Math.max(r.width, r.height) * 2.2;
-      var rp = document.createElement('span');
-      rp.className = 'press-ripple';
-      rp.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + d + 'px;height:' + d + 'px';
-      parseBtn.appendChild(rp);
-      setTimeout(function(){ if(rp.parentNode) rp.parentNode.removeChild(rp); }, 650);
-    }
-    function release(){
-      if(!pressed) return;
-      pressed = false;
-      var wait = Math.max(0, 90 - (Date.now() - downAt));
-      relTimer = setTimeout(function(){
-        parseBtn.classList.remove('is-pressed');
-        void parseBtn.offsetWidth;
-        parseBtn.classList.add('is-release');
-      }, wait);
-    }
-    parseBtn.addEventListener('pointerdown', press);
-    parseBtn.addEventListener('pointerup', release);
-    parseBtn.addEventListener('pointercancel', release);
-    parseBtn.addEventListener('pointerleave', release);
-    parseBtn.addEventListener('animationend', function(e){ if(e.animationName === 'parseSpring') parseBtn.classList.remove('is-release'); });
-    parseBtn.addEventListener('keydown', function(e){ if((e.key === 'Enter' || e.key === ' ') && !e.repeat) press(); });
-    parseBtn.addEventListener('keyup', function(e){ if(e.key === 'Enter' || e.key === ' ') release(); });
-  })();
-
-  parseBtn.addEventListener('click', clearMedia);
   parseBtn.onclick = function(){
     var text = urlInput.value.trim();
     hideError();
-    resultBox.style.display = 'none';
     if(!text){ showError('请先粘贴抖音分享链接'); return; }
     if (parseBtn.disabled) return;
     const op = globalThis.JxParseFetch?.begin?.(text);
     if (op === null) return;
+    clearMedia();
+    resultBox.style.display = 'none';
     setParseBtn('人机验证中…', true);
     JxTsParse.token().then(function(tsToken){
     if (op && !op.current()) { resetParseBtn(); JxTsParse.remove(); return; }
     setParseBtn('解析中…', true);
     loading.style.display = 'block';
     var apiUrl = '/api/parse?url=' + encodeURIComponent(text);
-    if (deviceId) apiUrl += '&deviceId=' + encodeURIComponent(deviceId);
     var headers = jxParseHeaders();
     if (tsToken) headers['X-Turnstile-Token'] = tsToken;
     const attempt = quotaSync.begin();
@@ -1159,9 +1089,8 @@ window.showOriginalWork = function (source, data) {
   var C = JiexiHistoryCore;
   var ls = null; try { ls = C.probe(window.localStorage); } catch (e) { ls = null; }
   var list = C.load(ls, CFG.key);
-  if (CFG.migrate) { try { var mg = CFG.migrate(ls, list); if (mg) { list = mg; C.save(ls, CFG.key, list); } } catch (e) {} }
   var root = document.getElementById('jxHist');
-  if (!root) { window.JiexiHistory = { add: function(){}, list: function(){ return list.slice(); } }; return; }
+  if (!root) { window.JiexiHistory = { add: function(){} }; return; }
   var $j = function(id){ return document.getElementById(id); };
   var toggle = $j('jxhToggle'), body = $j('jxhBody'), ul = $j('jxhList'), empty = $j('jxhEmpty'), clearBtn = $j('jxhClear'), msg = $j('jxhMsg');
   var OPEN_KEY = CFG.key + '_open';
@@ -1170,14 +1099,22 @@ window.showOriginalWork = function (source, data) {
   if (!ls) $j('jxhWarn').hidden = false;
 
   function say(t){ msg.textContent = t; clearTimeout(msgTimer); msgTimer = setTimeout(function(){ msg.textContent = ''; }, 2200); }
+  var listDirty = true;
+  function renderList(){
+    if (!listDirty) return;
+    ul.innerHTML = C.renderItems(list, Date.now());
+    listDirty = false;
+  }
   function setOpen(v){
+    if (v) renderList();
     open = v; body.hidden = !v; root.classList.toggle('open', v); toggle.setAttribute('aria-expanded', v ? 'true' : 'false');
     try { if (ls) ls.setItem(OPEN_KEY, v ? '1' : '0'); } catch (e) {}
   }
   function disarm(){ clearTimeout(armTimer); clearBtn.classList.remove('armed'); clearBtn.textContent = '清空历史'; }
   function render(){
     $j('jxhCount').textContent = String(list.length);
-    ul.innerHTML = C.renderItems(list, Date.now());
+    listDirty = true;
+    if (open) renderList();
     empty.hidden = list.length > 0;
     clearBtn.hidden = list.length === 0;
     disarm();
@@ -1231,8 +1168,7 @@ window.showOriginalWork = function (source, data) {
   window.JiexiHistory = {
     add: function(entry){
       try { list = C.add(list, entry || {}, Date.now()); persist(); render(); } catch (e) {}
-    },
-    list: function(){ return list.slice(); }
+    }
   };
   render(); setOpen(open);
 })();
@@ -1257,6 +1193,6 @@ window.showOriginalWork = function (source, data) {
 })();
 </script>
 
-<script defer src="/pet-chat.js?v=pet3" data-site="douyin" data-input="urlInput"></script>
+<script defer src="/pet-chat.js?v=pet4" data-site="douyin" data-input="urlInput"></script>
 </body>
 </html>

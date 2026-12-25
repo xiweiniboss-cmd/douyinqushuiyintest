@@ -42,7 +42,7 @@ async function page(t, initial = counts(1), time = '12:00:00') {
     document, window: { addEventListener: listen, showOriginalWork: noop },
     Date, setTimeout, clearTimeout, AbortController, URL, crypto, $: get,
     parseBtn: get('parseBtn'), urlInput: input, resultBox: get('result'), loading: get('loading'),
-    hideError: noop, showError: noop, resetParseBtn: noop, setParseBtn: noop,
+    hideError: noop, showError: noop, clearMedia() { state.cleared = true; }, resetParseBtn: noop, setParseBtn: noop,
     deviceId: '', jxParseHeaders: headers => headers || {}, renderResult() { state.rendered++; },
     JxTsParse: { token: verify, remove: noop },
     async fetch(url, options = {}) {
@@ -97,7 +97,11 @@ test('one initial GET, one on success, no polling or refresh of a fresh snapshot
 test('empty input and failed verification never submit or refresh', async t => {
   const p = await page(t);
   p.input.value = '';
+  const result = p.document.getElementById('result');
+  result.style.display = 'block';
   await p.submit();
+  assert.equal(result.style.display, 'block');
+  assert.equal(p.cleared, undefined);
   p.input.value = link;
   p.verified = false;
   await p.submit();

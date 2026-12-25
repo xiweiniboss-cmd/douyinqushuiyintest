@@ -2,11 +2,15 @@
 (() => {
   'use strict';
   if (window.JxVideoSave || !window.File || !window.AbortController) return;
-  // Load after HTML parsing so the download UI never blocks the first render.
-  const sheet = document.createElement('link');
-  sheet.rel = 'stylesheet';
-  sheet.href = '/video-save.css?v=3';
-  document.head.append(sheet);
+  let styled = false;
+  function loadStyle() {
+    if (styled) return;
+    const sheet = document.createElement('link');
+    sheet.rel = 'stylesheet';
+    sheet.href = '/video-save.css?v=4';
+    document.head.append(sheet);
+    styled = true;
+  }
   const apple = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const limit = 100 * 1024 * 1024;
@@ -27,6 +31,8 @@
 
   // start() owns a single file. present() leaves ownership with the page.
   function remember(key, file, options) {
+    // Large downloads stay available while the dialog is open only.
+    if (file.size > 32 * 1024 * 1024 || options.remember === false) return;
     const entry = {key, file, share: options.share};
     pending = entry;
     if (!options.trigger) return;
@@ -63,6 +69,7 @@
   }
 
   function dialog() {
+    loadStyle();
     const box = document.createElement('dialog');
     box.id = 'jx-video-save';
     box.setAttribute('aria-labelledby', 'jx-video-title');
@@ -90,6 +97,13 @@
       current = null;
       clearTimeout(exits.get(ui.meter));
       ui.controller.abort();
+      if (ui.objectURL && !apple) {
+        clearTimeout(ui.revoke);
+        const url = ui.objectURL;
+        ui.objectURL = null;
+        // Allow the browser to dispatch a final synthetic download click.
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
       if (box.open && box.close) box.close();
       box.remove();
       ui.file.onclick = ui.share.onclick = ui.discard.onclick = null;
@@ -109,6 +123,7 @@
   // Inline bars stay visible for the last step without delaying save/share.
   const exits = new WeakMap();
   function progress(bar, pct, hide) {
+    loadStyle();
     if (exits.has(bar)) {
       clearTimeout(exits.get(bar));
       exits.delete(bar);
@@ -299,8 +314,12 @@
       });
     } catch {} finally {db?.close();}
   }
-  if(canStream()) sweepDisk();
+  if(canStream()) {
+    if(window.requestIdleCallback) window.requestIdleCallback(sweepDisk, {timeout:10000});
+    else setTimeout(sweepDisk, 5000);
+  }
   async function streamFile(href,handle,signal,onProgress,notify) {
+    let lastPaint = -Infinity;
     const key=await diskKey(href);
     return navigator.locks.request('jx:'+key,{ifAvailable:true},async lock=>{
       if(!lock) throw new Error('同一文件正在其他标签页下载');
@@ -353,7 +372,11 @@
                 if(chunk.done)break;
                 if(n+chunk.value.length>size)throw new Error('分段长度超出范围');
                 part.set(chunk.value,n);n+=chunk.value.length;
-                onProgress(pos+n,total);
+                const now = Date.now();
+                if (now-lastPaint >= 80 || pos+n === total) {
+                  lastPaint = now;
+                  onProgress(pos+n,total);
+                }
               }
             } finally {reader.cancel().catch(()=>{});}
             if(n!==size)throw new TypeError('连接中断');

@@ -1,3 +1,6 @@
+/* Reserve the banner before the deferred scripts and apply the same quota state. */
+:root.holiday-active #holiday-slot { min-height: calc(49px + env(safe-area-inset-top)); }
+:root.holiday-active :is(.jx-quota, .quota-chip, #quotaNote) { display:none !important; }
 @font-face {
   font-family: Coast;
   src: url("fonts/coast-title.woff") format("woff");
@@ -61,41 +64,17 @@
   padding: max(26px, env(safe-area-inset-top)) var(--edge) 64px;
   background: url("rossi-coast.webp") 74% top / cover no-repeat;
 }
-/* The poster and film share their crop. Keep the sky effects in front of both. */
-[data-skin="rossi"] .coast-film {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  overflow: hidden;
-  opacity: 0;
-  transition: opacity .23s ease-out;
-}
-[data-skin="rossi"] .coast-film.is-ready { opacity: 1; }
-[data-skin="rossi"] #coastPortrait {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 74% top;
-}
+/* Static shoreline. */
 [data-skin="rossi"] .coast-scene::after {
   content: "";
   position: absolute;
   bottom: -1px;
   inset-inline: 0;
-  height: 42px;
-  background: var(--jx-bg);
-  clip-path: ellipse(60% 96% at 47% 100%);
-}
-[data-skin="rossi"] .coast-scene.has-breeze:not(.out-of-view)::after {
   height: 52px;
   background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 52' preserveAspectRatio='none'><path fill='white' opacity='.68' d='M0 23Q125 3 250 23T500 23T750 23T1000 23V52H0Z'/><path fill='%23eaf6ff' d='M0 28Q125 46 250 28T500 28T750 28T1000 28V52H0Z'/></svg>") repeat-x center / 100% 100%;
   clip-path: none;
   pointer-events: none;
-  animation: coast-surf 22s linear infinite;
 }
-@keyframes coast-surf { to { background-position-x: 100vw; } }
 [data-skin="rossi"] .topbar { padding: 0; min-height: 44px; border: none; gap: 10px; }
 [data-skin="rossi"] .coast-logo { width: 39px; }
 /* Keep the platform mark square when the mobile navigation fills the row. */
@@ -108,14 +87,6 @@
   box-shadow: 0 1px 3px #10386124, 0 0 0 1px #1038610c;
 }
 [data-skin="rossi"] .brand-name { font: 900 22px/1.2 Coast, var(--jx-font); }
-[data-skin="rossi"] .has-breeze:not(.out-of-view)::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: url("coast-breeze.svg") 74% top / cover no-repeat;
-}
 [data-skin="rossi"] .coast-nav {
   display: flex;
   align-items: center;
@@ -277,25 +248,6 @@
     min-height: 0;
   }
   [data-skin="rossi"] .coast-scene::after { display: none; }
-  [data-skin="rossi"] .coast-film {
-    top: var(--bar-height);
-    height: var(--art-height);
-  }
-  [data-skin="rossi"] #coastPortrait { object-position: 73% top; }
-  [data-skin="rossi"] .coast-film::after {
-    position: absolute;
-    content: "";
-    inset: 0;
-    background:
-      radial-gradient(ellipse 56% 39% at 11% 32%, #eff9ffe0, transparent),
-      linear-gradient(transparent 72%,var(--jx-bg) 100%);
-  }
-  [data-skin="rossi"] .has-breeze:not(.out-of-view)::before {
-    top: var(--bar-height);
-    height: var(--art-height);
-    background-position: 73% top;
-    background-size: auto 100%;
-  }
   [data-skin="rossi"] .topbar {
     margin-inline: -4vw;
     padding: env(safe-area-inset-top) 4vw 0;
@@ -569,9 +521,9 @@
   [data-skin="rossi"] .coast-nav button[id] { width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-skin="rossi"] .coast-film,
   [data-skin="rossi"] :is(button, .jxh-acts a, .skin-options span, footer summary, .original-work a),
-  [data-skin="rossi"] :is(#parseBtn,#btnParse,#goBtn,#parse-btn,#go)::before, [data-skin="rossi"] :is(#parseBtn,#btnParse,#goBtn,#parse-btn,#go)::after { transition: none; }
+  [data-skin="rossi"] :is(#parseBtn,#btnParse,#goBtn,#parse-btn,#go)::before,
+  [data-skin="rossi"] :is(#parseBtn,#btnParse,#goBtn,#parse-btn,#go)::after { transition: none; }
 }
 
 /* The original parser controls keep their IDs, state and form ownership. */
@@ -726,7 +678,6 @@
   outline-offset: 3px;
 }
 [data-skin="rossi"] :is(#clPetBtn, #petButton) :is(img, canvas) {
-  filter: drop-shadow(0 0 1px white) drop-shadow(0 0 1px white) drop-shadow(0 3px 3px #193f6b36);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   [data-skin="rossi"] :is(#clPetBtn, #petButton) :is(img, canvas) {
@@ -799,3 +750,5 @@
 @media (max-height: 460px) {
   [data-skin="rossi"] #clPetPrompt { max-height: calc(100dvh - 28px); overflow-y: auto; }
 }
+
+@keyframes spin { to { transform: rotate(1turn); } }
