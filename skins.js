@@ -25,13 +25,13 @@
     theme.content = colors.get(root.dataset.skin);
     if (root.dataset.skin === 'closure' && document.readyState !== 'loading' && !motion) {
       motion = document.createElement('script');
-      motion.src = '/closure-motion.js?v=pixel2';
+      motion.src = '/closure-motion.js?v=pixel2-touch';
       motion.onerror = () => { motion.remove(); motion = null; };
       document.head.appendChild(motion);
     }
     if (root.dataset.skin === 'rossi' && document.readyState !== 'loading' && !greeting) {
       greeting = document.createElement('script');
-      greeting.src = '/rossi-click.js?v=1';
+      greeting.src = '/rossi-click.js?v=2';
       greeting.fetchPriority = 'low';
       greeting.onerror = () => { greeting.remove(); greeting = null; };
       document.head.appendChild(greeting);

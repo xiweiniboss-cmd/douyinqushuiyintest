@@ -343,7 +343,9 @@
     active.set(el,finish);
     travel.onfinish=finish;
   }
-  document.addEventListener('click',greet,{capture:true,passive:true});
+  // Register on <html> so WebKit synthesizes clicks on plain text and empty
+  // backgrounds as well as controls. Native clicks skip scrolling and drags.
+  root.addEventListener('click',greet,{capture:true,passive:true});
   // A media change can arrive just after the first tap on returning to motion.
   const clearIfDisabled=()=>{if(!enabled())clear();};
   new MutationObserver(clearIfDisabled).observe(root,{attributes:true,attributeFilter:['data-skin']});

@@ -437,7 +437,8 @@
       for(const item of active)draw(item,Math.max(0,now-item.start)/duration);
       if(active.length)ticker=requestAnimationFrame(tick);
     }
-    document.addEventListener('click',event=>{
+    // WebKit needs an element listener for taps on text and backgrounds.
+    root.addEventListener('click',event=>{
       // One native click covers touch and mouse. Ignore keyboard and forwarded clicks.
       if(!event.detail || event.button!==0 || !enabled() || !walk.complete || !walk.naturalWidth)return;
       // A move between monitors or browser zoom can change the pixel grid.
