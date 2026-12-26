@@ -4,13 +4,14 @@
   const root=document.documentElement;
   const host=document.querySelector('.jx-hero') || document.querySelector('.wrap,.page');
   const panel=document.querySelector('#skins');
-  if (!host || !panel || !window.ResizeObserver || !window.IntersectionObserver) return;
-  const legacy=!host.matches('.jx-hero');
   const key='jx-motion-v1';
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let selected;
   try { selected=localStorage.getItem(key); } catch {}
   const preferred=()=>['0','1','2'].includes(selected)?Number(selected):(reduce.matches?0:1);
+  setupPixelClicks();
+  if (!host || !panel || !window.ResizeObserver || !window.IntersectionObserver) return;
+  const legacy=!host.matches('.jx-hero');
   const make=(tag,id,parent)=>{
     const el=document.createElement(tag);
     el.id=id;parent.append(el);
@@ -348,5 +349,106 @@
   set('front',1);set('blink',level?b*b*(3-2*b):0);actor();
 
  };
+  }
+
+  // A tiny, independent 2D effect still works when the WebGL portrait falls back.
+  function setupPixelClicks() {
+    const width=25, height=30, duration=780;
+    const active=[];
+    let atlas, ticker;
+    const enabled=()=>root.dataset.skin==='closure' && !reduce.matches && preferred()!==0 && !document.hidden;
+
+    // Sample the eight original walk poses on a 23 × 28 grid. Align the head
+    // before sampling, then outline each pose so it reads on dark backgrounds.
+    const walk=new Image();
+    walk.onload=()=>{
+      const source=document.createElement('canvas');
+      source.width=walk.naturalWidth;
+      source.height=walk.naturalHeight;
+      const full=source.getContext('2d');
+      if(!full)return;
+      full.drawImage(walk,0,0);
+      const poses=document.createElement('canvas');
+      poses.width=width*8; poses.height=height;
+      const pixels=poses.getContext('2d');
+      if(!pixels)return;
+      pixels.imageSmoothingEnabled=false;
+      for(let i=0;i<8;i++){
+        pixels.drawImage(source,i*120,[2,4,1,0][i%4],120,144,i*width+1,1,width-2,height-2);
+      }
+      const sheet=poses.cloneNode();
+      const ink=sheet.getContext('2d');
+      if(!ink)return;
+      for(const [x,y] of [[-1,0],[1,0],[0,-1],[0,1]])ink.drawImage(poses,x,y);
+      ink.globalCompositeOperation='source-in';
+      ink.fillStyle='#91baff';
+      ink.fillRect(0,0,sheet.width,sheet.height);
+      ink.globalCompositeOperation='source-over';
+      ink.drawImage(poses,0,0);
+      atlas=sheet;
+    };
+    walk.src='/closure-walk.svg';
+
+    const stars=[[-16,-6,'#6afff1'],[15,4,'#ff82aa'],[11,-12,'#fff0a0'],[-12,9,'#b899ff']];
+    function draw({ctx,above},t) {
+      ctx.clearRect(-36,-32,72,64);
+      const x=Math.round(t*14);
+      const hop=Math.round(68*t*(1-t)+5*t);
+      const y=above?26-hop-height:hop-26;
+      const fade=Math.min(1,(1-t)*3.5);
+      ctx.globalAlpha=fade;
+      const frame=Math.floor(t*8);
+      ctx.drawImage(atlas,frame*width,0,width,height,x-12,y,width,height);
+      for(const [i,[dx,dy,color]] of stars.entries()){
+        const phase=t*1.25-i*.1;
+        if(phase<=0 || phase>=1)continue;
+        const px=x+Math.round(dx*(.7+phase*.6));
+        const py=y+15+Math.round(dy-phase*9);
+        const r=Math.round(2*Math.sin(phase*Math.PI));
+        ctx.globalAlpha=fade*Math.sin(phase*Math.PI);
+        ctx.fillStyle=color;
+        ctx.fillRect(px-r,py,r*2+1,1);
+        ctx.fillRect(px,py-r,1,r*2+1);
+        ctx.fillStyle='#fff';
+        ctx.fillRect(px,py,1,1);
+      }
+    }
+    function clear(){
+      cancelAnimationFrame(ticker);
+      for(const {ctx} of active)ctx.canvas.remove();
+      active.length=0;
+    }
+    function tick(now){
+      if(!enabled())return clear();
+      while(active.length && now-active[0].start>=duration)active.shift().ctx.canvas.remove();
+      for(const item of active)draw(item,Math.max(0,now-item.start)/duration);
+      if(active.length)ticker=requestAnimationFrame(tick);
+    }
+    document.addEventListener('click',event=>{
+      // One native click covers touch and mouse. Ignore keyboard and forwarded clicks.
+      if(!event.detail || event.button!==0 || !enabled() || !atlas)return;
+      const c=document.createElement('canvas');
+      c.width=72; c.height=64;
+      const ctx=c.getContext('2d');
+      if(!ctx)return;
+      const x=Math.min(innerWidth-28,Math.max(28,event.clientX));
+      const above=event.clientY>=108;
+      c.className='cl-pixel-click';
+      c.setAttribute('aria-hidden','true');
+      Object.assign(c.style,{
+        position:'fixed',pointerEvents:'none',userSelect:'none',zIndex:'2147483647',
+        imageRendering:'pixelated',width:'144px',height:'128px',
+        left:Math.round(x-72)+'px',top:Math.round(event.clientY-(above?116:12))+'px'
+      });
+      ctx.translate(36,32);
+      ctx.scale(x>innerWidth/2?-1:1,1);
+      const modal=event.composedPath().find(el=>el.localName==='dialog' && el.open);
+      (modal || document.body).append(c);
+      if(active.length>=6)active.shift().ctx.canvas.remove();
+      active.push({ctx,above,start:performance.now()});
+      if(active.length===1)ticker=requestAnimationFrame(tick);
+    },{capture:true,passive:true});
+    document.addEventListener('visibilitychange',clear);
+    window.addEventListener('pagehide',clear);
   }
 })();
