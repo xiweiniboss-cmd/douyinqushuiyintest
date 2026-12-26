@@ -21,7 +21,8 @@
         button:focus-visible,input:focus-visible{outline:3px solid #9670ed;outline-offset:2px}
         .quota{white-space:nowrap;font-weight:550;font-size:clamp(13px,3.7vw,15px)}
         .loop{width:35px;fill:none;stroke:#b294fa;stroke-width:4;stroke-linecap:round}
-        .glint{stroke:#e8dbff;stroke-dasharray:12 88}
+        .glint{stroke:#faf5ff;stroke-width:2.2;stroke-dasharray:12 88;animation:holiday-flow 2.4s linear infinite}
+        @keyframes holiday-flow{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
         @media(prefers-reduced-motion:reduce){.glint{display:none}}
         .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
         dialog{margin:auto;padding:0;width:min(360px,92vw);max-height:90dvh;border:0;border-radius:24px;text-align:center;background:#fff;color:#31244a;box-shadow:0 18px 72px #140c3640}
