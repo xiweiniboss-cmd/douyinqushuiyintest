@@ -19,7 +19,7 @@
   const colors = new Map([['rossi', '#eaf6ff'], ['closure', '#0b0c19'], ['dark', '#121519'], ['paper', '#f4eedc']]);
   const theme = document.querySelector('meta[name="theme-color"]');
   // 只有切换到可露希尔主题时才初始化其画布和动效控件。
-  let motion;
+  let motion, greeting;
   function apply(value) {
     root.dataset.skin = colors.has(value) ? value : 'rossi';
     theme.content = colors.get(root.dataset.skin);
@@ -28,6 +28,13 @@
       motion.src = '/closure-motion.js?v=pixel2';
       motion.onerror = () => { motion.remove(); motion = null; };
       document.head.appendChild(motion);
+    }
+    if (root.dataset.skin === 'rossi' && document.readyState !== 'loading' && !greeting) {
+      greeting = document.createElement('script');
+      greeting.src = '/rossi-click.js?v=1';
+      greeting.fetchPriority = 'low';
+      greeting.onerror = () => { greeting.remove(); greeting = null; };
+      document.head.appendChild(greeting);
     }
     const control = document.querySelector('#skins input[value="' + root.dataset.skin + '"]');
     if (control) control.checked = true;
