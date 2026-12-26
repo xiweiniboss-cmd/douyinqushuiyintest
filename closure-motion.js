@@ -351,66 +351,79 @@
  };
   }
 
-  // A tiny, independent 2D effect still works when the WebGL portrait falls back.
+  // Keep click sprites independent of the WebGL portrait and its fallback.
   function setupPixelClicks() {
-    const width=25, height=30, duration=780;
+    const duration=780, halfX=84, halfY=76, anchor=60;
     const active=[];
+    const density=()=>Math.min(2,Math.max(1,window.devicePixelRatio||1));
     let atlas, ticker;
     const enabled=()=>root.dataset.skin==='closure' && !reduce.matches && preferred()!==0 && !document.hidden;
 
-    // Sample the eight original walk poses on a 23 × 28 grid. Align the head
-    // before sampling, then outline each pose so it reads on dark backgrounds.
+    // Snap the eight poses to one shared grid, with the same hairline in each.
+    // Render once per display density. No resampling during the hop.
     const walk=new Image();
-    walk.onload=()=>{
+    walk.onload=()=>{if(enabled())atlas=prepare(density());};
+    walk.src='/closure-walk.svg';
+    function prepare(scale) {
+      const w=Math.round(54*scale), h=Math.round(65*scale);
+      const rim=Math.round(1.6*scale);
+      const width=w+rim*2, height=h+rim*2;
+      // Render the vector at 2×, then take one sharp sample per output pixel.
       const source=document.createElement('canvas');
-      source.width=walk.naturalWidth;
-      source.height=walk.naturalHeight;
+      source.width=walk.naturalWidth*2;
+      source.height=walk.naturalHeight*2;
       const full=source.getContext('2d');
       if(!full)return;
-      full.drawImage(walk,0,0);
+      full.drawImage(walk,0,0,source.width,source.height);
       const poses=document.createElement('canvas');
       poses.width=width*8; poses.height=height;
       const pixels=poses.getContext('2d');
       if(!pixels)return;
       pixels.imageSmoothingEnabled=false;
       for(let i=0;i<8;i++){
-        pixels.drawImage(source,i*120,[2,4,1,0][i%4],120,144,i*width+1,1,width-2,height-2);
+        pixels.drawImage(source,i*240,[4,8,2,0][i%4],240,288,i*width+rim,rim,w,h);
       }
       const sheet=poses.cloneNode();
       const ink=sheet.getContext('2d');
       if(!ink)return;
-      for(const [x,y] of [[-1,0],[1,0],[0,-1],[0,1]])ink.drawImage(poses,x,y);
+      const diag=Math.round(rim*Math.SQRT1_2);
+      for(const [x,y] of [[-rim,0],[rim,0],[0,-rim],[0,rim],
+                          [-diag,-diag],[-diag,diag],[diag,-diag],[diag,diag]]){
+        ink.drawImage(poses,x,y);
+      }
       ink.globalCompositeOperation='source-in';
-      ink.fillStyle='#91baff';
+      ink.fillStyle='#a5caff';
       ink.fillRect(0,0,sheet.width,sheet.height);
       ink.globalCompositeOperation='source-over';
       ink.drawImage(poses,0,0);
-      atlas=sheet;
-    };
-    walk.src='/closure-walk.svg';
+      return {sheet,width,height,scale};
+    }
 
-    const stars=[[-16,-6,'#6afff1'],[15,4,'#ff82aa'],[11,-12,'#fff0a0'],[-12,9,'#b899ff']];
-    function draw({ctx,above},t) {
-      ctx.clearRect(-36,-32,72,64);
-      const x=Math.round(t*14);
-      const hop=Math.round(68*t*(1-t)+5*t);
-      const y=above?26-hop-height:hop-26;
+    const stars=[[-37,-6,'#6afff1'],[35,10,'#ff82aa'],[25,-26,'#fff0a0'],[-29,21,'#b899ff']];
+    function draw({ctx,above,sprite},t) {
+      const {sheet,width,height,scale}=sprite;
+      ctx.clearRect(-ctx.canvas.width/2,-ctx.canvas.height/2,ctx.canvas.width,ctx.canvas.height);
+      const x=Math.round(28*t*scale)-Math.floor(width/2);
+      const hop=Math.round((136*t*(1-t)+10*t)*scale);
+      const edge=Math.round(anchor*scale)-hop;
+      const y=above?edge-height:-edge;
       const fade=Math.min(1,(1-t)*3.5);
       ctx.globalAlpha=fade;
       const frame=Math.floor(t*8);
-      ctx.drawImage(atlas,frame*width,0,width,height,x-12,y,width,height);
+      ctx.drawImage(sheet,frame*width,0,width,height,x,y,width,height);
+      const u=Math.round(2*scale);
       for(const [i,[dx,dy,color]] of stars.entries()){
         const phase=t*1.25-i*.1;
         if(phase<=0 || phase>=1)continue;
-        const px=x+Math.round(dx*(.7+phase*.6));
-        const py=y+15+Math.round(dy-phase*9);
+        const px=x+Math.round(width/2+dx*(.82+phase*.45)*scale);
+        const py=y+Math.round(height/2+(dy-phase*18)*scale);
         const r=Math.round(2*Math.sin(phase*Math.PI));
         ctx.globalAlpha=fade*Math.sin(phase*Math.PI);
         ctx.fillStyle=color;
-        ctx.fillRect(px-r,py,r*2+1,1);
-        ctx.fillRect(px,py-r,1,r*2+1);
+        ctx.fillRect(px-r*u,py,(r*2+1)*u,u);
+        ctx.fillRect(px,py-r*u,u,(r*2+1)*u);
         ctx.fillStyle='#fff';
-        ctx.fillRect(px,py,1,1);
+        ctx.fillRect(px,py,u,u);
       }
     }
     function clear(){
@@ -426,26 +439,31 @@
     }
     document.addEventListener('click',event=>{
       // One native click covers touch and mouse. Ignore keyboard and forwarded clicks.
-      if(!event.detail || event.button!==0 || !enabled() || !atlas)return;
+      if(!event.detail || event.button!==0 || !enabled() || !walk.complete || !walk.naturalWidth)return;
+      // A move between monitors or browser zoom can change the pixel grid.
+      const scale=density();
+      if(atlas?.scale!==scale)atlas=prepare(scale);
+      if(!atlas)return;
       const c=document.createElement('canvas');
-      c.width=72; c.height=64;
+      c.width=2*Math.round(halfX*scale); c.height=2*Math.round(halfY*scale);
       const ctx=c.getContext('2d');
       if(!ctx)return;
-      const x=Math.min(innerWidth-28,Math.max(28,event.clientX));
-      const above=event.clientY>=108;
+      const x=Math.min(innerWidth-32,Math.max(32,event.clientX));
+      const above=event.clientY>=116;
       c.className='cl-pixel-click';
       c.setAttribute('aria-hidden','true');
       Object.assign(c.style,{
         position:'fixed',pointerEvents:'none',userSelect:'none',zIndex:'2147483647',
-        imageRendering:'pixelated',width:'144px',height:'128px',
-        left:Math.round(x-72)+'px',top:Math.round(event.clientY-(above?116:12))+'px'
+        imageRendering:'pixelated',width:halfX*2+'px',height:halfY*2+'px',
+        left:Math.round(x-halfX)+'px',top:Math.round(event.clientY-halfY+(above?-anchor:anchor))+'px'
       });
-      ctx.translate(36,32);
+      ctx.imageSmoothingEnabled=false;
+      ctx.translate(c.width/2,c.height/2);
       ctx.scale(x>innerWidth/2?-1:1,1);
       const modal=event.composedPath().find(el=>el.localName==='dialog' && el.open);
       (modal || document.body).append(c);
       if(active.length>=6)active.shift().ctx.canvas.remove();
-      active.push({ctx,above,start:performance.now()});
+      active.push({ctx,above,sprite:atlas,start:performance.now()});
       if(active.length===1)ticker=requestAnimationFrame(tick);
     },{capture:true,passive:true});
     document.addEventListener('visibilitychange',clear);

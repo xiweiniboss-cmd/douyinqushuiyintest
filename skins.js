@@ -25,7 +25,7 @@
     theme.content = colors.get(root.dataset.skin);
     if (root.dataset.skin === 'closure' && document.readyState !== 'loading' && !motion) {
       motion = document.createElement('script');
-      motion.src = '/closure-motion.js?v=pixel1';
+      motion.src = '/closure-motion.js?v=pixel2';
       motion.onerror = () => { motion.remove(); motion = null; };
       document.head.appendChild(motion);
     }
