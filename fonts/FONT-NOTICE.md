@@ -20,4 +20,9 @@
 - 许可证：SIL Open Font License 1.1（全文见 `LICENSE-FONT`）
 - 用途：用于可露希尔皮肤的英文字标。
 
+## Noto Sans SC 900（洛茜皮肤标题）
+
+- `coast-title.woff` 是 Noto Sans SC 的 900 字重子集，用于洛茜皮肤的标题。
+- 版权归 Adobe 所有，采用 SIL Open Font License 1.1，全文见 [OFL-NotoSansSC.txt](OFL-NotoSansSC.txt)。
+
 字体由本站 fonts 目录同源提供。

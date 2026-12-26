@@ -677,8 +677,6 @@
   outline: 3px solid var(--jx-accent-text);
   outline-offset: 3px;
 }
-[data-skin="rossi"] :is(#clPetBtn, #petButton) :is(img, canvas) {
-}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   [data-skin="rossi"] :is(#clPetBtn, #petButton) :is(img, canvas) {
     transition: transform .2s ease-out;

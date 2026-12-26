@@ -1859,11 +1859,11 @@ function createLiveChat(site, opts = {}) {
   // Cache only completed lookups, scoped to the binding. Never share request
   // promises between Workers events or cache a failed database read.
   const blockCaches = new WeakMap();
-  async function isBlocked(db, rawIp, deviceId, fp, sending = false) {
+  async function isBlocked(db, rawIp, deviceId, fp, sending = false, ctx) {
     const ip = String(rawIp || '').trim().toLowerCase();
     const dev = String(deviceId || '').trim().toLowerCase();
     const f = String(fp || '').trim().toLowerCase();
-    if (!sending && opts.isBlocked) return opts.isBlocked({PARSE_DB:db}, ip, dev, f);
+    if (!sending && opts.isBlocked) return opts.isBlocked({PARSE_DB:db}, ip, dev, f, ctx);
     const conditions = [], values = [];
     for (const value of new Set([ip, lcIpKey(ip)])) {
       if (value) { conditions.push("(type = 'ip' AND value = ?)"); values.push(value); }
@@ -2024,12 +2024,12 @@ function createLiveChat(site, opts = {}) {
     return lcJson({ ok: true, ...await presence, unreadUser, sessionStatus, exists, humanRequired, humanVerified });
   }
 
-  async function handleMessages(request, env) {
+  async function handleMessages(request, env, ctx) {
     const db = env && env.PARSE_DB;
     if (!db || typeof db.prepare !== 'function') return lcJson({ ok: false, error: '对话服务暂不可用' }, 503);
     const clientIp = request.headers.get('cf-connecting-ip') || '';
     const fp = request.headers.get('X-Device-Fp') || '';
-    if (await isBlocked(db, clientIp, '', fp)) return lcJson({ ok: false, error: '访问受限' }, 403);
+    if (await isBlocked(db, clientIp, '', fp, false, ctx)) return lcJson({ ok: false, error: '访问受限' }, 403);
     const sp = new URL(request.url).searchParams;
     const sid = sp.get('sessionId') || '';
     const token = lcTokenFor(request, sid);
@@ -2162,26 +2162,25 @@ function createLiveChat(site, opts = {}) {
       if (!uq.ok) return lcJson({ ok: false, error: uq.error }, uq.status || 429);
     }
 
+    // BEGIN shared chat write
     const t = now();
     let newToken = '';
-    let created = false;
+    // 与首条消息一起提交。上传附件期间不会出现空会话。
+    let createSession, tokenHash;
     if (!activeSid) {
       activeSid = 'ch_' + t.toString(36) + '_' + lcRandHex(8);
       newToken = lcRandHex(24);
-      const tokenHash = await lcSha256(newToken);
+      tokenHash = await lcSha256(newToken);
       const cf = request.cf || {};
       const country = lcStr(cf.country, 8).toUpperCase().replace(/[^A-Z]/g, '');
       const region = lcStr(cf.region, 60);
       const city = lcStr(cf.city, 60);
       const ua = lcStr(request.headers.get('user-agent'), 200);
-      await db.prepare(
+      createSession = db.prepare(
         'INSERT INTO chat_sessions (id, token_hash, site, page, ip, country, region, city, device_id, ua, status, unread_admin, unread_user, last_msg, last_sender, last_msg_at, created_at, updated_at) ' +
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 0, 0, '', '', 0, ?, ?)"
-      ).bind(activeSid, tokenHash, SAFE_SITE, page, lcStr(clientIp, 64), country, region, city, deviceId, ua, t, t).run();
-      created = true;
+      ).bind(activeSid, tokenHash, SAFE_SITE, page, lcStr(clientIp, 64), country, region, city, deviceId, ua, t, t);
     }
-
-    if (verifiedNow) await grantHumanPass(db, activeSid, clientIp);
 
     let attKey = '', attName = '', attSize = 0;
     if (file) {
@@ -2192,7 +2191,6 @@ function createLiveChat(site, opts = {}) {
       try {
         await env.FEEDBACK_BUCKET.put(attKey, file.stream(), { httpMetadata: { contentType: attType } });
       } catch {
-        if (created) { try { await db.prepare('DELETE FROM chat_sessions WHERE id = ?').bind(activeSid).run(); } catch {} }
         return lcJson({ ok: false, error: '附件上传失败，请稍后重试' }, 500);
       }
     }
@@ -2207,17 +2205,38 @@ function createLiveChat(site, opts = {}) {
         "UPDATE chat_sessions SET status = 'open', unread_admin = unread_admin + 1, last_msg = ?, last_sender = 'user', last_msg_at = ?, updated_at = ? WHERE id = ? AND site = ?"
       ).bind(preview, t, t, activeSid, SAFE_SITE);
       if (typeof db.batch === 'function') {
-        const [saved] = await db.batch([insert, update]);
-        msgId = Number(saved.results[0].id);
+        const results = await db.batch(createSession ? [createSession, insert, update] : [insert, update]);
+        if (results.some(r => r.success === false)) throw new Error('chat batch failed');
+        msgId = Number(results[createSession ? 1 : 0].results[0].id);
       } else {
+        if (createSession) await createSession.run();
         msgId = Number((await insert.first()).id);
         await update.run();
       }
+      if (!msgId) throw new Error('missing message id');
     } catch {
-      if (attKey) { try { await env.FEEDBACK_BUCKET.delete(attKey); } catch {} }
+      // 兼容非事务写入与提交成功后丢失回执。只清理本次新建且仍为空的会话。
+      if (createSession) {
+        try {
+          await db.prepare(
+            'DELETE FROM chat_sessions WHERE id = ? AND site = ? AND token_hash = ? ' +
+            'AND NOT EXISTS (SELECT 1 FROM chat_messages WHERE session_id = ?)'
+          ).bind(activeSid, SAFE_SITE, tokenHash, activeSid).run();
+        } catch {}
+      }
+      if (attKey) {
+        try {
+          const used = await db.prepare(
+            'SELECT 1 FROM chat_messages WHERE session_id = ? AND att_key = ? LIMIT 1'
+          ).bind(activeSid, attKey).first();
+          if (!used) await env.FEEDBACK_BUCKET.delete(attKey);
+        } catch {}
+      }
       return lcJson({ ok: false, error: '消息保存失败，请稍后重试' }, 500);
     }
 
+    if (verifiedNow) await grantHumanPass(db, activeSid, clientIp);
+    // END shared chat write
     const adminPresence = await getAdminPresence(db);
     const cookieToken = newToken || token;
     return lcJson(
@@ -2234,12 +2253,12 @@ function createLiveChat(site, opts = {}) {
     );
   }
 
-  async function handleFile(request, env) {
+  async function handleFile(request, env, ctx) {
     if (request.method !== 'GET') return new Response('方法不支持', { status: 405 });
     const db = env && env.PARSE_DB;
     if (!db || !env.FEEDBACK_BUCKET) return new Response('未绑定存储', { status: 500 });
     const clientIp = request.headers.get('cf-connecting-ip') || '';
-    if (await isBlocked(db, clientIp, '', request.headers.get('X-Device-Fp') || '')) {
+    if (await isBlocked(db, clientIp, '', request.headers.get('X-Device-Fp') || '', false, ctx)) {
       return new Response('访问受限', { status: 403 });
     }
     const sp = new URL(request.url).searchParams;
@@ -2290,14 +2309,14 @@ function createLiveChat(site, opts = {}) {
     return new Response(obj.body, { status, headers: h });
   }
 
-  async function handle(request, env) {
+  async function handle(request, env, ctx) {
     const url = new URL(request.url);
     const p = url.pathname;
     if (p.startsWith('/api/pet/')) return handlePetAsset(p.slice('/api/pet/'.length), env);
     if (p === '/api/chat/status' && request.method === 'GET') return handleStatus(request, env);
-    if (p === '/api/chat/messages' && request.method === 'GET') return handleMessages(request, env);
+    if (p === '/api/chat/messages' && request.method === 'GET') return handleMessages(request, env, ctx);
     if (p === '/api/chat/send') return handleSend(request, env);
-    if (p === '/api/chat/file') return handleFile(request, env);
+    if (p === '/api/chat/file') return handleFile(request, env, ctx);
     return null;
   }
 
