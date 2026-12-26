@@ -28,7 +28,6 @@
   /* 纸面、墨色与细边框。 */
   --jx-bg: #f4eedc;
   --jx-bg-deep: #e9dfc6;
-  --jx-film: #101012;
   --jx-surface: #fbf7eb;
   --jx-raised: #f1e9d5;
   --jx-raised-hover: #e8dcc1;
@@ -78,11 +77,9 @@
   --jx-space-5: 20px;
   --jx-space-6: 24px;
   --jx-space-8: 32px;
-  --jx-space-10: 40px;
   --jx-space-12: 48px;
   --jx-space-16: 64px;
   --jx-space-20: 80px;
-  --jx-space-24: 96px;
 
   /* 字号：13 / 13 / 15 / 16 / 18 / 40（手机标题）/ 56（桌面标题） */
   --jx-text-xs: 13px;
@@ -100,7 +97,6 @@
   --jx-leading-xl: 28px;
 
   /* 圆角。内层 = 外层 − 间距，最小 4。 */
-  --jx-radius-tag: 6px;
   --jx-radius-control: 8px;
   --jx-radius-button: 10px;
   --jx-radius-card: 16px;
@@ -444,18 +440,6 @@ button {
 }
 
 .jx-play { display: block; }
-
-.jx-strip-cap {
-  display: flex;
-  justify-content: space-between;
-  width: 192px;
-  margin: var(--jx-space-2) 0 0;
-  font-size: var(--jx-text-xs);
-  line-height: var(--jx-leading-xs);
-  color: var(--jx-muted);
-}
-
-.jx-strip-cap span:last-child { color: var(--jx-secondary); }
 
 /* ----- 三步 ----- */
 
@@ -917,16 +901,6 @@ footer a:hover { color: var(--jx-secondary); }
   to { opacity: 1; transform: none; }
 }
 
-@keyframes jx-sheet {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
-}
-
-@keyframes jx-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
 /* 工作区：平台色用于输入焦点和操作区。 */
 .jx-top {
   padding-bottom: 14px;
@@ -986,10 +960,6 @@ body { background-color: var(--jx-paper); background-image: radial-gradient(elli
 .jx-still { background: linear-gradient(145deg, var(--jx-still-from), var(--jx-still-to)); }
 .jx-quota { background: transparent; }
 
-.jx-strip-cap {
-  display: none;
-}
-
 .jx-strip {
   display: block;
   background: var(--jx-surface);
@@ -1018,11 +988,6 @@ body { background-color: var(--jx-paper); background-image: radial-gradient(elli
     linear-gradient(180deg, var(--jx-still-from) 0%, var(--jx-still-to) 100%);
   box-shadow: inset 0 0 0 1px rgb(197 181 153 / 35%);
   color: var(--jx-secondary);
-}
-
-.jx-strip.is-land .jx-still,
-.jx-still.is-land {
-  aspect-ratio: 16 / 9;
 }
 
 .jx-still-core {

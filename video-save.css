@@ -88,8 +88,6 @@
 }
 :root[data-skin="rossi"] .jx-track {
   --jx-stream: linear-gradient(100deg, #ce1731, #f33847 53%, #ff5a63 80%, #ffacaf 94%, #fff);
-  --jx-particle: #ffc0c6;
-  --jx-speck: #ffe6e7;
   --jx-haze: #fa6c7973;
   background: linear-gradient(#ffe2e4, #fff6f6);
   box-shadow: inset 0 0 0 1px #f7b7bd;
