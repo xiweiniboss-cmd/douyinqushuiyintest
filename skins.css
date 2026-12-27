@@ -359,3 +359,32 @@
   #cl-motion-detail #cl-motion-actor { width: min(92vw,58vh); }
 }
 #cl-motion-return { position:absolute; right:10px; top:10px; }
+
+/* Footer display preferences */
+.display-settings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 clamp(12px, 5vw, 24px);
+  color: var(--jx-secondary);
+  font-size: 14px;
+}
+.display-settings label:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.display-settings input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--jx-accent);
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  /* Reserve space for the floating pet without stacking extra footer padding. */
+  body:has(#holidaySetting) { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+}
