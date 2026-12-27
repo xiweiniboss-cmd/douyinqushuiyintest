@@ -7,32 +7,59 @@
   // Keep the quota icon separate. Only the dialog draws a trail of dots.
   function prepareInk(svg, dialog) {
     const path = svg.querySelector('path');
-    const length = path.getTotalLength();
-    const count = 52;
-    const dots = [];
-    for (let i = 0; i < count; i++) {
-      // The two halves share the same dot at the crossing.
-      if (i === count / 2) continue;
-      const circle = document.createElementNS(svg.namespaceURI, 'circle');
-      circle.setAttribute('r', '0.73');
-      svg.appendChild(circle);
-      const angle = i * 2.4;
-      const radius = Math.sqrt((i + 1) / count);
-      dots.push({
-        circle, t: i / count, target: path.getPointAtLength(length * i / count),
-        x: Math.cos(angle) * radius, y: Math.sin(angle) * radius
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const count = 288;
+    let frame, dots, lights;
+    function circle(radius) {
+      const node = document.createElementNS(svg.namespaceURI, 'circle');
+      node.setAttribute('r', radius);
+      svg.appendChild(node);
+      return node;
+    }
+    function place(node, x, y) {
+      node.setAttribute('cx', x);
+      node.setAttribute('cy', y);
+    }
+    function build() {
+      // Sample once at equal arc lengths. Both passes use this same closed path.
+      const step = path.getTotalLength() / count;
+      const points = Array.from({length: count}, (_, i) => path.getPointAtLength(step * i));
+      dots = points.map(({x, y}, i) => {
+        const next = points[(i + 1) % count];
+        const nx = (y - next.y) / step, ny = (next.x - x) / step;
+        const angle = i * 2.4;
+        const radius = Math.sqrt(((i * 101) % count + 1) / count);
+        // Stagger three rows across the stroke, varying the edges slightly.
+        const lane = i % 3 - 1;
+        const offset = lane * 1.02 + 0.22 * Math.sin(i * 7.7);
+        const node = circle((lane ? 0.35 : 0.46) + 0.09 * Math.cos(i * 4.7));
+        return {node, x, y, nx, ny, offset,
+          dx: Math.cos(angle) * radius, dy: Math.sin(angle) * radius};
+      });
+      lights = Array.from({length: 54}, (_, i) => {
+        const tail = i / 54;
+        const node = circle((0.67 - 0.31 * tail) * (1 + 0.18 * Math.cos(i * 4)));
+        node.setAttribute('fill', ['#fff', '#bc96ff', '#faf4ff', '#7838f2'][i % 4]);
+        node.setAttribute('opacity', 1 - 0.55 * tail);
+        return {node, lag: 0.19 * tail, offset: Math.sin(i * 2.4) * (0.65 + tail)};
       });
     }
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let frame;
-    function place(dot, x, y, opacity) {
-      dot.circle.setAttribute('cx', x);
-      dot.circle.setAttribute('cy', y);
-      dot.circle.setAttribute('opacity', opacity);
-    }
-    function finish() {
-      cancelAnimationFrame(frame);
-      for (const dot of dots) place(dot, dot.target.x, dot.target.y, 1);
+    function trace(turns) {
+      for (const light of lights) {
+        const t = turns - light.lag;
+        if (t < 0) continue;
+        if (!light.active) {
+          light.node.removeAttribute('visibility');
+          light.active = true;
+        }
+        const index = (t % 1) * count;
+        const i = Math.floor(index);
+        const a = dots[i], b = dots[(i + 1) % count];
+        const offset = light.offset + 0.24 * Math.sin(12 * Math.PI * t);
+        const mix = index - i;
+        place(light.node, a.x + (b.x - a.x) * mix + (a.nx + (b.nx - a.nx) * mix) * offset,
+                          a.y + (b.y - a.y) * mix + (a.ny + (b.ny - a.ny) * mix) * offset);
+      }
     }
     dialog.addEventListener('close', () => {
       if (!dialog.open) cancelAnimationFrame(frame);
@@ -40,27 +67,37 @@
     return () => {
       dialog.showModal();
       cancelAnimationFrame(frame);
+      if (!dots) build();
+      for (const light of lights) {
+        light.active = false;
+        light.node.setAttribute('visibility', 'hidden');
+      }
       const startTime = performance.now();
       let settled = 0;
       function draw(now) {
         if (!dialog.open) return;
         const elapsed = now - startTime;
-        if (reduced.matches || elapsed >= 2300) return finish();
-        const spread = Math.max(0, 1 - elapsed / 760) ** 2;
-        const progress = Math.max(0, (elapsed - 760) / 1540);
-        const pen = path.getPointAtLength(length * progress);
-        for (let i = settled; i < dots.length; i++) {
-          const dot = dots[i];
-          if (dot.t <= progress && elapsed >= 760) {
-            place(dot, dot.target.x, dot.target.y, 1);
-            settled++;
-          } else {
-            // Loose particles follow the pen, tightening just before landing.
-            const drift = Math.min(1, (dot.t - progress) * 8);
-            place(dot, pen.x + dot.x * (39 * spread + 1.65 * drift),
-                       pen.y + dot.y * (14 * spread + 1.65 * drift), 0.56 + 0.34 * spread);
+        if (reduced.matches) {
+          for (const light of lights) light.node.setAttribute('visibility', 'hidden');
+          for (const d of dots) place(d.node, d.x + d.nx * d.offset, d.y + d.ny * d.offset);
+          return;
+        }
+        if (settled < count) {
+          const spread = Math.max(0, 1 - elapsed / 760) ** 2;
+          const progress = (elapsed - 760) / 1540;
+          const pen = dots[Math.floor(Math.max(0, progress) * count) % count];
+          for (let i = settled; i < count; i++) {
+            const d = dots[i];
+            if (i / count <= progress) {
+              place(d.node, d.x + d.nx * d.offset, d.y + d.ny * d.offset);
+              settled++;
+            } else {
+              place(d.node, pen.x + d.dx * (37 * spread + 1.72),
+                            pen.y + d.dy * (12 * spread + 1.72));
+            }
           }
         }
+        if (elapsed >= 2300) trace((elapsed - 2300) / 2400);
         frame = requestAnimationFrame(draw);
       }
       draw(startTime);
