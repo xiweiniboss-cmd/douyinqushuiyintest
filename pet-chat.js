@@ -434,6 +434,24 @@
       }
       avoidControls();
     }
+    var showPet = $c('showPet');
+    if (showPet) {
+      var visibleKey = 'cl_pet_visible_' + SITE + '_v1';
+      function setPetVisible(visible) {
+        showPet.checked = visible;
+        petWrap.style.display = visible ? '' : 'none';
+        if (visible) avoidControls();
+        else closePrompt();
+      }
+      var visible = true;
+      try { visible = localStorage.getItem(visibleKey) !== 'off'; } catch (e) {}
+      setPetVisible(visible);
+      showPet.onchange = function () {
+        setPetVisible(showPet.checked);
+        try { localStorage.setItem(visibleKey, showPet.checked ? 'on' : 'off'); } catch (e) {}
+      };
+      $c('petSetting').hidden = false;
+    }
     syncPet();
     new MutationObserver(syncPet).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
 

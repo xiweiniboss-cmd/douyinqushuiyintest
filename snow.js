@@ -29,6 +29,25 @@
     ...document.querySelectorAll('h1,h2,.coast-hero,.jx-copy,.brand-name,.jx-brand-name')
   ].filter(Boolean))].map(el => [el, el.style.touchAction]);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const effects = document.getElementById('showHolidayEffects');
+  const effectsKey = 'jx-holiday-effects-v1';
+  // Follow the system motion preference until the user makes an explicit choice.
+  let preference = null;
+  try { preference = localStorage.getItem(effectsKey); } catch {}
+  if (effects) {
+    effects.addEventListener('change', () => {
+      preference = effects.checked ? 'on' : 'off';
+      try { localStorage.setItem(effectsKey, preference); } catch {}
+      sync();
+    });
+    effects.closest('label').hidden = false;
+  }
+  addEventListener('storage', event => {
+    if (event.key === effectsKey || event.key === null) {
+      preference = event.newValue;
+      sync();
+    }
+  });
   const rand = (min, max) => min + Math.random() * (max - min);
   const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
   const step = 2; // horizontal spacing of snow depth samples, in CSS pixels
@@ -514,10 +533,12 @@
     frame = 0;
     last = 0;
     trails.clear();
+    const enabled = preference === null ? !reduced.matches : preference === 'on';
+    if (effects) effects.checked = enabled;
     for (const [el, original] of swipeAreas) {
-      el.style.touchAction = reduced.matches ? original : 'pan-y pinch-zoom';
+      el.style.touchAction = enabled ? 'pan-y pinch-zoom' : original;
     }
-    const hide = document.hidden || reduced.matches;
+    const hide = document.hidden || !enabled;
     canvas.hidden = hide;
     host.hidden = hide;
     if (hide) {
