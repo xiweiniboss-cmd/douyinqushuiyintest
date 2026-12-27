@@ -27,6 +27,8 @@
 <script defer src="/video-save.js?v=12"></script>
 <script defer fetchpriority="high" data-coast-placeholder="粘贴抖音链接或分享文字…" src="/coast.js?v=layout2"></script>
 <script defer fetchpriority="low" src="/snow.js?v=3"></script>
+<link rel="stylesheet" href="/intro/story.css">
+<script defer src="/intro/story.js"></script>
 </head>
 <body>
 <div id="holiday-slot"></div>
@@ -260,6 +262,47 @@ function jxParseHeaders(h) {
     </div>
     <div class="jxh-msg" id="jxhMsg" aria-live="polite"></div>
   </section>
+
+  <section id="jxStory" aria-labelledby="storyTitle" aria-roledescription="轮播">
+    <h2 id="storyTitle">用了这么久我们的解析站 <span>花点时间了解一下我们</span><small>（阅读大概两分钟）</small></h2>
+    <div class="story-track" tabindex="0" role="group" aria-label="左右滑动或按方向键翻页">
+      <div class="story-page" role="group" aria-label="第 1 段，共 4 段">
+        <img src="/intro/rossi.webp" width="960" height="540" loading="lazy" decoding="async" alt="洛茜皮肤宣传图">
+        <div>
+          <h3>无需登录，直接解析</h3>
+          <p>目前，我们所有的解析站都向大家开放。复制公开作品的分享链接，粘贴到输入框，点击解析按钮就可以了，无需注册或登录。</p>
+        </div>
+      </div>
+      <div class="story-page" role="group" aria-label="第 2 段，共 4 段">
+        <img src="/intro/dark.webp" width="960" height="540" loading="lazy" decoding="async" alt="深色皮肤宣传图">
+        <div>
+          <h3>每人每天，所有站共享 30 次解析机会</h3>
+          <p><strong class="story-holiday">圣诞活动期间，全站不限次。</strong>平日里，如果你在抖音站用了 8 次，在小红书站用了 2 次，当天就还剩 20 次，可以在任意解析站使用。</p>
+        </div>
+      </div>
+      <div class="story-page" role="group" aria-label="第 3 段，共 4 段">
+        <img src="/intro/closure.webp" width="960" height="540" loading="lazy" decoding="async" alt="可露希尔皮肤宣传图">
+        <div>
+          <h3>四款皮肤，随心切换</h3>
+          <p>喜欢海边的阳光，可以选「洛茜」。想换个氛围，试试「可露希尔」。偏爱简洁的界面？页面下方还有「深色」和「浅色」可选。</p>
+        </div>
+      </div>
+      <div class="story-page" role="group" aria-label="第 4 段，共 4 段">
+        <img src="/intro/paper.webp" width="960" height="540" loading="lazy" decoding="async" alt="浅色皮肤宣传图">
+        <div>
+          <h3>下一款皮肤，你想看到什么？</h3>
+          <p>想要更多皮肤，欢迎点击「<button type="button" class="story-feedback">在线反馈</button>」与我们联系。告诉我们你喜欢的颜色、角色或场景，也可以说说你希望保留哪些细节。</p>
+        </div>
+      </div>
+    </div>
+    <div class="story-nav">
+      <span class="story-count" aria-live="polite" aria-atomic="true">1 / 4</span>
+      <span class="story-hint">左滑下一段</span>
+      <button class="story-arrow" type="button" aria-label="上一段" disabled>←</button>
+      <button class="story-arrow" type="button" aria-label="下一段">→</button>
+    </div>
+  </section>
+
 
   <footer>解析仅供个人学习交流<br>请勿传播他人原创作品<br><span class="jx-privacy">为防滥用，本站会记录解析链接、IP、归属地和设备标识与特征，保留 30 天。</span><br><button type="button" id="rightsComplaint">版权投诉</button>
     <details><summary>隐私说明</summary><p>服务器使用设备 ID 和根据浏览器及屏幕特征生成的指纹来限制滥用。清空历史仅删除本浏览器保存的解析历史。如需查询或申请删除服务器记录，请点击右下角可露希尔桌宠发起在线反馈并告知站点、解析时间。</p></details></footer>
