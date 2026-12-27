@@ -39,8 +39,7 @@
       lights = Array.from({length: 54}, (_, i) => {
         const tail = i / 54;
         const node = circle((0.67 - 0.31 * tail) * (1 + 0.18 * Math.cos(i * 4)));
-        node.setAttribute('fill', ['#fff', '#bc96ff', '#faf4ff', '#7838f2'][i % 4]);
-        node.setAttribute('opacity', 1 - 0.55 * tail);
+        node.setAttribute('fill', '#fff');
         return {node, lag: 0.19 * tail, offset: Math.sin(i * 2.4) * (0.65 + tail)};
       });
     }
@@ -129,7 +128,7 @@
         dialog{margin:auto;padding:0;width:min(360px,92vw);max-height:90dvh;border:0;border-radius:24px;text-align:center;background:#fff;color:#31244a;box-shadow:0 18px 72px #140c3640}
         dialog::backdrop{background:#18132c85;backdrop-filter:blur(4px)}
         .art{position:relative;padding:28px 0 16px;background:radial-gradient(ellipse at top,#dfd2ff,transparent 76%)}
-        .ink{width:min(112px,35vw);overflow:visible;fill:#8554db}
+        .ink{width:min(112px,35vw);overflow:visible;fill:#ae8df6}
         .art:before,.art:after{content:"✦";color:#9871e7;display:inline-block;vertical-align:top;margin:0 13px;font-size:18px}
         .art:after{margin-top:24px;font-size:13px}
         h2{font-size:23px;line-height:1.35;margin:0 0 11px}
@@ -143,7 +142,7 @@
           .art{background:radial-gradient(ellipse at top,#50387a,transparent 76%)}
           .date{color:#d1c4e9}
           .loop{stroke:#c5a8ff}
-          .ink{fill:#cfb4ff}
+          .ink{fill:#c5a8ff}
         }
       </style>
       <div class="bar"><div class="inner">
