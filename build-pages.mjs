@@ -7,7 +7,7 @@ const dist = new URL('dist/', root);
 const present = path => existsSync(new URL(path, root));
 const files = [
   '_headers', 'index.html', 'og.png', 'fonts',
-  'jiexi.css', 'skins.css', 'skins.js', 'coast.css', 'christmas-2026.js',
+  'jiexi.css', 'skins.css', 'skins.js', 'coast.css', 'christmas-2026.js', 'snow.js',
   'closure.webp', 'closure-motion.js', 'closure-actor.webp', 'closure-plate.webp',
   'closure-walk.svg', 'closure-pet.webp', 'rossi-click.js', 'rossi-coast.webp',
   'rossi-walk.svg', 'rossi-pet.svg', 'pet-chat.js', 'video-save.js', 'video-save.css',
