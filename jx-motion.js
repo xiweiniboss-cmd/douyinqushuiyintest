@@ -179,153 +179,81 @@
   };
 
   /* ========================================================================
-     1. Liquid Glass React — SDF Displacement Map + Chromatic SVG Refraction
+     1. Apple Liquid Glass — Lightweight rAF Specular Tracking & Unified Scanner
+     Zero SVG feDisplacementMap filters, zero injected child nodes inside buttons,
+     cached bounding rects on pointerenter, and 1x/frame rAF throttling.
      ======================================================================== */
-  function smoothStep(a, b, t) {
-    const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
-    return u * u * (3 - 2 * u);
-  }
-
-  function roundedRectSDF(x, y, halfW, halfH, r) {
-    const qx = Math.abs(x) - halfW + r;
-    const qy = Math.abs(y) - halfH + r;
-    return Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - r;
-  }
-
-  function generateDisplacementMap(width, height, radiusRatio, rimWidth) {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return '';
-    const img = ctx.createImageData(width, height);
-    const data = img.data;
-    const aspect = width / height;
-    const halfW = 0.5 * aspect;
-    const halfH = 0.5;
-    const r = Math.min(halfW, halfH) * radiusRatio;
-
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const nx = (x / (width - 1) - 0.5) * aspect;
-        const ny = y / (height - 1) - 0.5;
-        const sdf = roundedRectSDF(nx, ny, halfW, halfH, r);
-        // Only refract along the outer optical bezel; keep interior center 100% crisp.
-        const distFromEdge = -sdf;
-        let dx = 0;
-        let dy = 0;
-        if (distFromEdge >= 0 && distFromEdge < rimWidth) {
-          const band = 1 - smoothStep(0, rimWidth, distFromEdge);
-          const curve = Math.sin(band * Math.PI * 0.5) * band;
-          const len = Math.hypot(nx, ny) || 1;
-          dx = (nx / len) * curve;
-          dy = (ny / len) * curve;
-        }
-        const edgeFade = Math.min(1, Math.min(x, y, width - 1 - x, height - 1 - y) / 2);
-        const rByte = Math.round(Math.max(0, Math.min(255, (dx * edgeFade * 0.48 + 0.5) * 255)));
-        const bByte = Math.round(Math.max(0, Math.min(255, (dy * edgeFade * 0.48 + 0.5) * 255)));
-        const idx = (y * width + x) * 4;
-        data[idx] = rByte;
-        data[idx + 1] = 128;
-        data[idx + 2] = bByte;
-        data[idx + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    return canvas.toDataURL('image/png');
-  }
-
-  function buildLiquidFilter(id, mapUrl, scale, aberration) {
-    const filter = svgEl('filter', {
-      id,
-      x: '-4%',
-      y: '-4%',
-      width: '108%',
-      height: '108%',
-      'color-interpolation-filters': 'sRGB',
-    });
-    filter.append(svgEl('feImage', {
-      href: mapUrl,
-      result: 'DISP_MAP',
-      preserveAspectRatio: 'none',
-    }));
-
-    const channels = [
-      { name: 'R', scale: scale, matrix: '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0' },
-      { name: 'G', scale: scale * (1 - aberration * 0.045), matrix: '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0' },
-      { name: 'B', scale: scale * (1 - aberration * 0.09), matrix: '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0' },
-    ];
-    for (const ch of channels) {
-      filter.append(svgEl('feDisplacementMap', {
-        in: 'SourceGraphic',
-        in2: 'DISP_MAP',
-        scale: ch.scale.toFixed(2),
-        xChannelSelector: 'R',
-        yChannelSelector: 'B',
-        result: `DISP_${ch.name}`,
-      }));
-      filter.append(svgEl('feColorMatrix', {
-        in: `DISP_${ch.name}`,
-        type: 'matrix',
-        values: ch.matrix,
-        result: `CH_${ch.name}`,
-      }));
-    }
-    filter.append(svgEl('feBlend', { in: 'CH_G', in2: 'CH_B', mode: 'screen', result: 'GB' }));
-    filter.append(svgEl('feBlend', { in: 'CH_R', in2: 'GB', mode: 'screen', result: 'RGB' }));
-    return filter;
-  }
-
-  function supportsSvgBackdrop() {
-    if (typeof navigator === 'undefined' || typeof CSS === 'undefined') return false;
-    const ua = navigator.userAgent || '';
-    const isChromium = /(Chrome|Chromium|Edg)\/\d+/.test(ua) && !/OPR|Firefox/.test(ua);
-    return isChromium && isFinePointer() && CSS.supports('backdrop-filter', 'blur(2px)');
-  }
-
   const LIQUID_BUTTON_SELECTOR = [
     '.coast-nav button[id]',
     '#coastHelp', '#coastClear', '#clearBtn', '#btnClear',
     '#pasteBtn', '#btnPaste',
     '#parseBtn', '#btnParse', '#goBtn',
-    '#dlBtn', '#saveBtn', '#btnDownload', '#dlVideoBtn', '#dlAllBtn',
+    '#dlBtn', '#saveBtn', '#btnSave', '#btnDownload', '#dlVideoBtn', '#dlAllBtn',
     '#dlHdBtn', '#coverBtn', '#musicBtn', '#merge1080Btn', '#mergeHistoryBtn',
+    '#srvToggle', '#dlPause', '#dlCancel',
+    '#btnCopy', '#copyVLink', '#checkSizeBtn', '#openVLink',
+    '#sheetConfirm', '#sheetCancel', '#lbSave', '#lbClose', '#dlAll',
+    '#btnOpenIosGuide', '#btnClearHistory', '#prev', '#next', '#retryVerification', '#clearHistory',
     '#jxhClear', '.jxh-acts button', '.jxh-acts a',
-    '#rightsComplaint', '#jxStory button.story-arrow',
+    '#rightsComplaint', 'footer summary', '#openFeedback', '#jxStory button.story-arrow',
     '#jx-video-save button', '.cl-prompt-cta', '#clChatSendBtn',
     '#clImgBtn', '#clAttachLinkBtn', '#clChatCloseBtn', '#cl-motion-return',
-    '.btn.ghost', '.theme-btn', '.jx-quota',
+    '.btn.ghost', '.btn-ghost', '.btn-primary', '.btn.primary', 'a.btn.dl', 'button.dl',
+    'dialog form[method="dialog"] .btn', '.theme-btn', '.jx-quota',
   ].join(', ');
+
+  const WIDE_CTA_SELECTOR = '#parseBtn, #btnParse, #goBtn, #dlBtn, #saveBtn, #btnSave, #btnDownload, #dlVideoBtn, #dlAllBtn, #merge1080Btn, #jx-video-save button';
+  const SKIP_MUTATION_TAGS = new Set([
+    'SPAN', 'I', 'B', 'EM', 'STRONG', 'SMALL', 'BR', 'HR', 'IMG',
+    'SVG', 'PATH', 'CIRCLE', 'RECT', 'LINE', 'POLYLINE', 'POLYGON',
+    'CANVAS', 'VIDEO', 'AUDIO', 'SOURCE', 'P', 'TIME', 'CODE',
+  ]);
 
   function attachLiquidButton(el) {
     if (!el || el.dataset.jxmLg === '1') return;
     el.dataset.jxmLg = '1';
     el.classList.add('jxm-lg-btn');
-    if (!el.matches('.jx-quota') && !el.querySelector(':scope > .jxm-glare')) {
-      const glare = document.createElement('i');
-      glare.className = 'jxm-glare';
-      glare.setAttribute('aria-hidden', 'true');
-      el.append(glare);
-    }
-    if (!isFinePointer() || isReduced()) return;
+    if (!isFinePointer() || isReduced() || el.matches('.jx-quota')) return;
 
-    const isWide = el.matches('#parseBtn, #btnParse, #goBtn, #dlBtn, #saveBtn, #jx-video-save button');
+    const isWide = el.matches(WIDE_CTA_SELECTOR);
+    let cachedRect = null;
+    let rafId = 0;
+    let lastX = 0;
+    let lastY = 0;
+
+    el.addEventListener('pointerenter', () => {
+      if (el.disabled) return;
+      cachedRect = el.getBoundingClientRect();
+    }, { passive: true });
+
     el.addEventListener('pointermove', event => {
-      const rect = el.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-      el.style.setProperty('--jxm-mx', `${x.toFixed(1)}px`);
-      el.style.setProperty('--jxm-my', `${y.toFixed(1)}px`);
-      if (!isWide) {
-        const dx = ((x / rect.width) - 0.5) * 4.0;
-        const dy = ((y / rect.height) - 0.5) * 3.0;
-        el.style.setProperty('--jxm-lx', `${dx.toFixed(2)}px`);
-        el.style.setProperty('--jxm-ly', `${dy.toFixed(2)}px`);
-      }
+      if (el.disabled) return;
+      if (!cachedRect) cachedRect = el.getBoundingClientRect();
+      if (!cachedRect.width || !cachedRect.height) return;
+      lastX = event.clientX - cachedRect.left;
+      lastY = event.clientY - cachedRect.top;
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        if (!cachedRect || el.disabled) return;
+        if (isWide) {
+          el.style.setProperty('--jxm-mx', `${lastX.toFixed(0)}px`);
+          el.style.setProperty('--jxm-my', `${lastY.toFixed(0)}px`);
+        } else {
+          const dx = ((lastX / cachedRect.width) - 0.5) * 3.5;
+          const dy = ((lastY / cachedRect.height) - 0.5) * 2.5;
+          el.style.setProperty('--jxm-lx', `${dx.toFixed(2)}px`);
+          el.style.setProperty('--jxm-ly', `${dy.toFixed(2)}px`);
+        }
+      });
     }, { passive: true });
 
     el.addEventListener('pointerleave', () => {
+      cachedRect = null;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       if (!isWide) {
         el.style.setProperty('--jxm-lx', '0px');
         el.style.setProperty('--jxm-ly', '0px');
@@ -333,49 +261,53 @@
     }, { passive: true });
   }
 
-  function initLiquidGlass() {
-    if (!root || !document.body) return;
-    if (supportsSvgBackdrop() && !document.getElementById('jxm-lg-defs')) {
-      try {
-        const pillMap = generateDisplacementMap(144, 48, 0.95, 0.24);
-        const wideMap = generateDisplacementMap(260, 56, 0.48, 0.17);
-        const cardMap = generateDisplacementMap(220, 148, 0.28, 0.16);
-        if (pillMap && wideMap && cardMap) {
-          const svg = svgEl('svg', {
-            id: 'jxm-lg-defs',
-            class: 'jxm-svg-defs',
-            'aria-hidden': 'true',
-          });
-          const defs = svgEl('defs');
-          defs.append(buildLiquidFilter('jxm-lg-pill', pillMap, 16, 1.45));
-          defs.append(buildLiquidFilter('jxm-lg-wide', wideMap, 12, 1.15));
-          defs.append(buildLiquidFilter('jxm-lg-card', cardMap, 11, 1.1));
-          svg.append(defs);
-          document.body.append(svg);
-          root.classList.add('jxm-svg-backdrop');
-        }
-      } catch {
-        // Gracefully keep CSS blur + specular fallback.
+  const dynamicScanners = [];
+  function registerDynamicScanner(fn) {
+    dynamicScanners.push(fn);
+  }
+
+  function startDynamicObserver() {
+    if (!document.body || typeof MutationObserver !== 'function') return;
+    const pending = new Set();
+    let flushRaf = 0;
+
+    function flush() {
+      flushRaf = 0;
+      if (!pending.size) return;
+      const nodes = Array.from(pending);
+      pending.clear();
+      for (const node of nodes) {
+        if (!node.isConnected) continue;
+        for (const fn of dynamicScanners) fn(node);
       }
     }
 
+    new MutationObserver(mutations => {
+      for (const m of mutations) {
+        for (const node of m.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          if (SKIP_MUTATION_TAGS.has(node.tagName)) continue;
+          pending.add(node);
+        }
+      }
+      if (pending.size && !flushRaf) {
+        flushRaf = requestAnimationFrame(flush);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
+  function initLiquidGlass() {
+    if (!root || !document.body) return;
     const scanGlass = (scope = document) => {
       if (scope.matches?.(LIQUID_BUTTON_SELECTOR)) attachLiquidButton(scope);
-      for (const btn of scope.querySelectorAll?.(LIQUID_BUTTON_SELECTOR) || []) {
-        attachLiquidButton(btn);
+      if (scope.querySelectorAll) {
+        for (const btn of scope.querySelectorAll(LIQUID_BUTTON_SELECTOR)) {
+          attachLiquidButton(btn);
+        }
       }
     };
     scanGlass(document);
-
-    if (typeof MutationObserver === 'function') {
-      new MutationObserver(mutations => {
-        for (const m of mutations) {
-          for (const node of m.addedNodes) {
-            if (node.nodeType === 1) scanGlass(node);
-          }
-        }
-      }).observe(document.body, { childList: true, subtree: true });
-    }
+    registerDynamicScanner(scanGlass);
   }
 
   /* ========================================================================
@@ -552,24 +484,6 @@
         lastHidden = nowHidden;
       });
       resultObserver.observe(result, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
-    }
-
-    // Observe action button rows for dynamically inserted retry/recovery buttons (FLIP slide-aside)
-    const rowHosts = document.querySelectorAll('.row, .work, .work-card, .jx-actions, .actions');
-    if (typeof MutationObserver === 'function') {
-      for (const row of rowHosts) {
-        let prevChildren = new Map();
-        const refreshSnapshot = () => {
-          prevChildren = captureRects(Array.from(row.children));
-        };
-        refreshSnapshot();
-        new MutationObserver(mutations => {
-          const structural = mutations.some(m => m.addedNodes.length || m.removedNodes.length);
-          if (!structural) return;
-          playFlip(prevChildren, { duration: 280, ease: CSS_CURVES.snappyOut });
-          requestAnimationFrame(refreshSnapshot);
-        }).observe(row, { childList: true });
-      }
     }
   }
 
@@ -1323,6 +1237,7 @@
     btn.dataset.jxmAction = '1';
     btn.classList.add('jxm-btn-enhanced', 'jxm-shimmer-btn');
 
+    const hasCoastScript = Boolean(document.querySelector('script[src*="coast.js"]'));
     let doneTimer = 0;
     let wasBusy = false;
 
@@ -1338,41 +1253,49 @@
       return slot;
     }
 
+    function collectVisibleText(parent) {
+      let out = '';
+      for (const node of parent.childNodes) {
+        if (node.nodeType === 3) {
+          out += node.nodeValue || '';
+        } else if (node.nodeType === 1) {
+          if (node.hidden || node.classList.contains('jxm-btn-ico')) continue;
+          if (getComputedStyle(node).display === 'none') continue;
+          out += collectVisibleText(node);
+        }
+      }
+      return out;
+    }
+
+    let scheduled = false;
     let syncing = false;
     function syncState() {
       if (syncing) return;
       syncing = true;
       try {
         const isRossi = root?.dataset.skin === 'rossi';
-        const usesCoastShutter = isRossi && (Boolean(btn.querySelector('.aperture')) || Boolean(document.querySelector('script[src*="coast.js"]')));
+        const hasStaticShutter = Boolean(btn.querySelector('.shutter'));
+        const usesCoastShutter = isRossi && (hasStaticShutter || hasCoastScript || Boolean(btn.querySelector('.aperture')));
         const existingSlot = btn.querySelector(':scope > .jxm-btn-ico');
-        // Never block coast.js's drawShutter() (which checks !parse.querySelector('svg') in rossi skin).
+
+        // Never block coast.js's drawShutter() or double up with static .shutter SVGs.
         if (usesCoastShutter) {
           if (existingSlot) existingSlot.remove();
-        } else if (!existingSlot) {
+        } else if (!existingSlot && !btn.querySelector('.spinner')) {
           btn.prepend(createSlot());
         }
-        if (!btn.querySelector(':scope > .jxm-sheen')) {
-          const sheen = document.createElement('i');
-          sheen.className = 'jxm-sheen';
-          sheen.setAttribute('aria-hidden', 'true');
-          btn.append(sheen);
-        }
-        if (!btn.querySelector(':scope > .jxm-glare')) {
-          const glare = document.createElement('i');
-          glare.className = 'jxm-glare';
-          glare.setAttribute('aria-hidden', 'true');
-          btn.append(glare);
-        }
 
-        const labelText = (btn.textContent || '').trim();
-        const busy = Boolean(btn.disabled && !/冷却|已用完/.test(labelText)) ||
-          /正在|解析中|验证中|合并中|稍候/.test(labelText);
-        btn.dataset.jxmBusy = busy ? 'true' : 'false';
+        // Only call getComputedStyle when nested `.shutter > .busy` spans exist (Xiaohongshu).
+        const labelText = (hasStaticShutter ? collectVisibleText(btn) : (btn.textContent || '')).trim();
+        const busy = /正在|解析中|验证中|合并中|稍候/.test(labelText);
+        const nextBusy = busy ? 'true' : 'false';
+        if (btn.dataset.jxmBusy !== nextBusy) {
+          btn.dataset.jxmBusy = nextBusy;
+        }
 
         if (wasBusy && !busy) {
-          const resultEl = document.getElementById('result');
-          const failed = resultEl && (resultEl.classList.contains('err') || resultEl.classList.contains('warn'));
+          const resultEl = document.getElementById('result') || document.getElementById('resultBox');
+          const failed = resultEl && (resultEl.classList.contains('err') || resultEl.classList.contains('warn') || resultEl.classList.contains('hidden'));
           if (!failed && resultEl && !resultEl.hidden) {
             btn.dataset.jxmDone = 'true';
             clearTimeout(doneTimer);
@@ -1385,16 +1308,23 @@
       }
     }
 
+    function scheduleSync() {
+      if (scheduled || syncing) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        syncState();
+      });
+    }
+
     syncState();
     if (typeof MutationObserver === 'function') {
-      new MutationObserver(syncState).observe(btn, {
+      new MutationObserver(scheduleSync).observe(btn, {
         attributes: true,
-        attributeFilter: ['disabled', 'class'],
+        attributeFilter: ['disabled'],
         childList: true,
-        characterData: true,
-        subtree: true,
       });
-      new MutationObserver(syncState).observe(root, {
+      new MutationObserver(scheduleSync).observe(root, {
         attributes: true,
         attributeFilter: ['data-skin'],
       });
@@ -1412,7 +1342,7 @@
   }
 
   /* ========================================================================
-     6. React Bits — Character-by-Character Hero Entrance & Low-Speed Ambient
+     6. React Bits — Character-by-Character Hero Entrance & Static Ambient
      ======================================================================== */
   function splitTextNodes(node, chars) {
     for (const child of Array.from(node.childNodes)) {
@@ -1457,7 +1387,7 @@
         if (h1.offsetParent === null) continue;
         const skip = instant || isReduced();
         chars.forEach((span, idx) => {
-          span.style.setProperty('--jxm-char-delay', skip ? '0ms' : `${Math.min(idx, 18) * 28}ms`);
+          span.style.setProperty('--jxm-char-delay', skip ? '0ms' : `${Math.min(idx, 18) * 26}ms`);
           span.dataset.state = skip ? 'settled' : 'enter';
         });
         if (!skip) {
@@ -1507,16 +1437,10 @@
     orbB.className = 'jxm-orb jxm-orb-b';
     bg.append(orbA, orbB);
     document.body.prepend(bg);
-
-    const syncVisibility = () => {
-      bg.dataset.paused = document.hidden ? 'true' : 'false';
-    };
-    syncVisibility();
-    document.addEventListener('visibilitychange', syncVisibility);
   }
 
   /* ========================================================================
-     7. Magic UI — Copy / Paste Micro-Interactions & Card Spotlight Tracking
+     7. Magic UI — Copy / Paste Micro-Interactions (Zero Card Pointer Jank)
      ======================================================================== */
   function attachMorphButton(btn, kind) {
     if (!btn || btn.dataset.jxmMorph === '1') return;
@@ -1546,6 +1470,8 @@
   function initMagicUI() {
     // 7A. Copy & Paste buttons (static + dynamically rendered history / results)
     function scanButtons(scope = document) {
+      if (scope.matches?.('button[data-act="copy"]')) attachMorphButton(scope, 'copy');
+      if (!scope.querySelectorAll) return;
       for (const btn of scope.querySelectorAll('#btnCopy, #copyVLink, button[data-act="copy"]')) {
         attachMorphButton(btn, 'copy');
       }
@@ -1557,38 +1483,14 @@
       }
     }
     scanButtons(document);
-
-    if (typeof MutationObserver === 'function' && document.body) {
-      new MutationObserver(mutations => {
-        for (const m of mutations) {
-          for (const node of m.addedNodes) {
-            if (node.nodeType !== 1) continue;
-            if (node.matches?.('button[data-act="copy"]')) attachMorphButton(node, 'copy');
-            else if (node.querySelectorAll) scanButtons(node);
-          }
-        }
-      }).observe(document.body, { childList: true, subtree: true });
-    }
-
-    // 7B. Subtle radial spotlight tracking on cards (desktop fine pointer only)
-    if (isFinePointer() && !isReduced()) {
-      const cards = document.querySelectorAll('.work-card, .work, .card, #grid .site, .story-page');
-      for (const card of cards) {
-        card.classList.add('jxm-spot');
-        card.addEventListener('pointermove', event => {
-          const rect = card.getBoundingClientRect();
-          card.style.setProperty('--jxm-mx', `${(event.clientX - rect.left).toFixed(1)}px`);
-          card.style.setProperty('--jxm-my', `${(event.clientY - rect.top).toFixed(1)}px`);
-        }, { passive: true });
-      }
-    }
+    registerDynamicScanner(scanButtons);
   }
 
   /* ========================================================================
      Public API & Boot
      ======================================================================== */
   const api = {
-    version: '1.0.0',
+    version: '3.0.0',
     bezier,
     CURVE_POINTS,
     CURVES,
@@ -1618,6 +1520,7 @@
     enhanceParseButtons();
     animateHeroHeadings();
     initMagicUI();
+    startDynamicObserver();
   }
 
   if (typeof document !== 'undefined') {

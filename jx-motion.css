@@ -296,7 +296,7 @@
 }
 
 /* ==========================================================================
-   6B. React Bits — Low-Speed Ambient Backdrop
+   6B. React Bits — Lightweight Static Ambient Backdrop (Zero Idle GPU Cost)
    ========================================================================== */
 .jxm-ambient {
   position: fixed;
@@ -306,11 +306,14 @@
   pointer-events: none;
   contain: strict;
 }
+/* Hidden in Rossi where full-bleed coast artwork already covers the viewport */
+:root[data-skin="rossi"] .jxm-ambient {
+  display: none;
+}
 .jxm-ambient .jxm-orb {
   position: absolute;
   border-radius: 50%;
-  will-change: transform;
-  opacity: 0.9;
+  opacity: 0.88;
 }
 .jxm-ambient .jxm-orb-a {
   width: min(62vw, 680px);
@@ -318,7 +321,6 @@
   top: -18vh;
   left: -12vw;
   background: var(--jxm-orb-a);
-  animation: jxm-drift-a 24s var(--jxm-ease-ambient) infinite alternate;
 }
 .jxm-ambient .jxm-orb-b {
   width: min(56vw, 620px);
@@ -326,81 +328,33 @@
   right: -14vw;
   bottom: -18vh;
   background: var(--jxm-orb-b);
-  animation: jxm-drift-b 30s var(--jxm-ease-ambient) infinite alternate;
-}
-.jxm-ambient[data-paused="true"] .jxm-orb {
-  animation-play-state: paused;
-}
-
-@keyframes jxm-drift-a {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(5vw, 4vh, 0) scale(1.07); }
-  100% { transform: translate3d(2vw, 8vh, 0) scale(0.96); }
-}
-@keyframes jxm-drift-b {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-6vw, -3vh, 0) scale(1.06); }
-  100% { transform: translate3d(-2vw, -7vh, 0) scale(0.95); }
 }
 
 /* ==========================================================================
-   6A. React Bits — Character-by-Character Hero Entrance
+   6A. React Bits — Character-by-Character Hero Entrance (GPU Composited Only)
    ========================================================================== */
 .jxm-char {
   display: inline-block;
   white-space: pre;
   transition:
-    opacity 460ms var(--jxm-ease-fluid),
-    transform 520ms var(--jxm-ease-fluid),
-    filter 460ms var(--jxm-ease-fluid);
+    opacity 420ms var(--jxm-ease-fluid),
+    transform 480ms var(--jxm-ease-fluid);
   transition-delay: var(--jxm-char-delay, 0ms);
 }
 .jxm-char[data-state="enter"] {
   opacity: 0;
-  transform: translate3d(0, 12px, 0) scale(0.98);
-  filter: blur(4px);
-  will-change: transform, opacity, filter;
+  transform: translate3d(0, 10px, 0);
 }
 .jxm-char[data-state="settled"] {
   opacity: 1;
   transform: none;
-  filter: none;
-  will-change: auto;
 }
 
 /* ==========================================================================
-   1. Apple Liquid Glass — Unified Button System (ALL Buttons Across Site)
+   1. Apple Liquid Glass — Fast Zero-Lag Button System (ALL Buttons Across Site)
+   Pure CSS multi-layer specular glass (no heavy SVG feDisplacementMap or
+   nested backdrop-filter passes over animated snow canvases).
    ========================================================================== */
-.jxm-svg-defs {
-  position: fixed;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-/* Dynamic pointer-tracked specular glare layer inside every liquid glass button */
-.jxm-glare {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0;
-  background: radial-gradient(
-    110px circle at var(--jxm-mx, 50%) var(--jxm-my, 50%),
-    var(--jxm-glare-color),
-    transparent 70%
-  );
-  transition: opacity 220ms var(--jxm-ease-snappy);
-}
-.jxm-lg-btn:hover:not(:disabled) > .jxm-glare {
-  opacity: 1;
-}
-.jxm-lg-btn > :not(.jxm-glare):not(.jxm-sheen):not(#clPetBadge):not(#unread) {
-  position: relative;
-  z-index: 1;
-}
 
 /* ---- Tier 1: Tinted Apple Liquid Glass Primary CTAs ---- */
 :root[data-skin] :is(
@@ -409,9 +363,17 @@
   #goBtn,
   #dlBtn,
   #saveBtn,
+  #btnSave,
   #btnDownload,
   #dlVideoBtn,
   #dlAllBtn,
+  #merge1080Btn,
+  #sheetConfirm,
+  .btn-primary,
+  .btn.primary,
+  a.btn.dl,
+  button.dl,
+  dialog form[method="dialog"] .btn,
   #jx-video-save .jx-share,
   .cl-prompt .cl-prompt-cta,
   #clChatSendBtn,
@@ -419,22 +381,80 @@
 ) {
   position: relative;
   overflow: hidden;
-  background: var(--jxm-cta-glass-bg);
+  color: var(--jx-on-accent, #ffffff);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 22%) 0%, rgb(255 255 255 / 4%) 46%, transparent 52%),
+    var(--jxm-cta-glass-bg);
   border: 1px solid var(--jxm-cta-glass-border);
   box-shadow: var(--jxm-cta-glass-shadow);
-  -webkit-backdrop-filter: blur(14px) saturate(180%);
-  backdrop-filter: blur(14px) saturate(180%);
   transition:
-    transform 220ms var(--jxm-ease-spring),
-    box-shadow 260ms var(--jxm-ease-fluid),
-    border-color 200ms var(--jxm-ease-snappy),
-    filter 200ms var(--jxm-ease-snappy),
-    background 220ms var(--jxm-ease-fluid);
+    transform 200ms var(--jxm-ease-spring),
+    box-shadow 220ms var(--jxm-ease-fluid),
+    border-color 180ms var(--jxm-ease-snappy),
+    opacity 180ms var(--jxm-ease-snappy);
 }
 
-/* Chromium desktop real optical edge lens refraction on wide CTAs */
-html.jxm-svg-backdrop[data-skin] :is(#parseBtn, #btnParse, #goBtn, #dlBtn, #saveBtn) {
-  backdrop-filter: url(#jxm-lg-wide) blur(10px) saturate(185%) brightness(1.02);
+/* Calm frosted glass disabled state when idle (e.g. X empty input) — never spins */
+:root[data-skin="rossi"] :is(#parseBtn, #btnParse, #goBtn, #dlBtn, #saveBtn, #merge1080Btn, .btn-primary, .btn.primary):disabled:not([data-jxm-busy="true"]) {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 22%) 0%, rgb(255 255 255 / 4%) 48%, transparent 54%),
+    linear-gradient(180deg, rgb(232 132 146 / 68%) 0%, rgb(206 96 112 / 76%) 100%);
+  color: rgb(255 255 255 / 94%);
+  border-color: rgb(255 234 238 / 58%);
+  box-shadow:
+    inset 0 1.5px 0.5px rgb(255 255 255 / 50%),
+    inset 0 -1.5px 3px rgb(138 36 52 / 18%),
+    0 8px 18px -10px rgb(196 42 66 / 30%);
+  opacity: 0.92;
+  cursor: not-allowed;
+  transform: none;
+}
+:root[data-skin="closure"] :is(#parseBtn, #btnParse, #goBtn, #dlBtn, #saveBtn, #merge1080Btn, .btn-primary, .btn.primary):disabled:not([data-jxm-busy="true"]) {
+  background: linear-gradient(180deg, rgb(108 80 172 / 64%) 0%, rgb(78 56 132 / 74%) 100%);
+  color: rgb(236 228 255 / 88%);
+  border-color: rgb(172 154 236 / 38%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%);
+  opacity: 0.9;
+  cursor: not-allowed;
+  transform: none;
+}
+:root[data-skin="dark"] :is(#parseBtn, #btnParse, #goBtn, #dlBtn, #saveBtn, #merge1080Btn, .btn-primary, .btn.primary):disabled:not([data-jxm-busy="true"]) {
+  background: linear-gradient(180deg, rgb(104 88 74 / 80%) 0%, rgb(78 66 56 / 88%) 100%);
+  color: #efe4d8;
+  border-color: rgb(255 232 210 / 24%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%);
+  opacity: 0.92;
+  cursor: not-allowed;
+  transform: none;
+}
+:root[data-skin="paper"] :is(#parseBtn, #btnParse, #goBtn, #dlBtn, #saveBtn, #merge1080Btn, .btn-primary, .btn.primary):disabled:not([data-jxm-busy="true"]) {
+  background: linear-gradient(180deg, rgb(176 136 108 / 70%) 0%, rgb(148 110 84 / 78%) 100%);
+  color: rgb(255 255 255 / 92%);
+  border-color: rgb(255 244 234 / 42%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 34%);
+  opacity: 0.9;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Override coast.css idle spin & hover bracket shift on disabled buttons (e.g. X empty input) */
+:root[data-skin="rossi"] :is(#parseBtn, #btnParse, #goBtn):disabled:not([data-jxm-busy="true"]) :is(.ico, .aperture, svg) {
+  animation: none !important;
+  transform: none !important;
+}
+:root[data-skin="rossi"] :is(#parseBtn, #btnParse, #goBtn):disabled:not([data-jxm-busy="true"])::before,
+:root[data-skin="rossi"] :is(#parseBtn, #btnParse, #goBtn):disabled:not([data-jxm-busy="true"])::after {
+  transform: none !important;
+}
+/* Active parsing state: crisp tinted glass + wait cursor */
+:root[data-skin] :is(#parseBtn, #btnParse, #goBtn)[data-jxm-busy="true"] {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 18%) 0%, transparent 52%),
+    var(--jxm-cta-glass-bg);
+  color: var(--jx-on-accent, #ffffff);
+  opacity: 0.94;
+  cursor: wait;
+  transform: none;
 }
 
 :root[data-skin] :is(
@@ -443,15 +463,30 @@ html.jxm-svg-backdrop[data-skin] :is(#parseBtn, #btnParse, #goBtn, #dlBtn, #save
   #goBtn,
   #dlBtn,
   #saveBtn,
+  #btnSave,
   #btnDownload,
   #dlVideoBtn,
   #dlAllBtn,
+  #merge1080Btn,
+  #sheetConfirm,
+  .btn-primary,
+  .btn.primary,
+  a.btn.dl,
+  button.dl,
+  dialog form[method="dialog"] .btn,
   #jx-video-save .jx-share,
   .cl-prompt .cl-prompt-cta,
   #clChatSendBtn,
   .jxh-acts .jxh-re
-):enabled:hover {
-  background: var(--jxm-cta-glass-hover);
+):not(:disabled):hover {
+  background:
+    radial-gradient(
+      140px circle at var(--jxm-mx, 50%) var(--jxm-my, 0%),
+      rgb(255 255 255 / 26%),
+      transparent 72%
+    ),
+    linear-gradient(180deg, rgb(255 255 255 / 26%) 0%, rgb(255 255 255 / 6%) 46%, transparent 52%),
+    var(--jxm-cta-glass-hover);
   box-shadow: var(--jxm-cta-glass-shadow-hover);
   transform: translate3d(0, -1.5px, 0);
 }
@@ -461,14 +496,22 @@ html.jxm-svg-backdrop[data-skin] :is(#parseBtn, #btnParse, #goBtn, #dlBtn, #save
   #goBtn,
   #dlBtn,
   #saveBtn,
+  #btnSave,
   #btnDownload,
   #dlVideoBtn,
   #dlAllBtn,
+  #merge1080Btn,
+  #sheetConfirm,
+  .btn-primary,
+  .btn.primary,
+  a.btn.dl,
+  button.dl,
+  dialog form[method="dialog"] .btn,
   #jx-video-save .jx-share,
   .cl-prompt .cl-prompt-cta,
   #clChatSendBtn,
   .jxh-acts .jxh-re
-):enabled:active {
+):not(:disabled):active {
   transform: translate3d(0, 0.5px, 0) scale(0.975);
   transition-duration: 90ms;
   transition-timing-function: var(--jxm-ease-press);
@@ -483,11 +526,35 @@ html.jxm-svg-backdrop[data-skin] :is(#parseBtn, #btnParse, #goBtn, #dlBtn, #save
   #btnClear,
   #pasteBtn,
   #btnPaste,
-  .btn.ghost,
+  .btn.ghost:not(#merge1080Btn),
+  .btn-ghost,
+  #btnCopy,
+  #copyVLink,
+  #checkSizeBtn,
+  #openVLink,
+  #sheetCancel,
+  #lbSave,
+  #lbClose,
+  #dlAll,
+  #dlHdBtn,
+  #coverBtn,
+  #musicBtn,
+  #dlPause,
+  #dlCancel,
+  #srvToggle,
+  #mergeHistoryBtn,
+  #btnOpenIosGuide,
+  #btnClearHistory,
+  #prev,
+  #next,
+  #retryVerification,
+  #clearHistory,
   #jxhClear,
   .jxh-acts button:not(.jxh-re),
   .jxh-acts a,
   #rightsComplaint,
+  footer summary,
+  #openFeedback,
   #jxStory button.story-arrow,
   #jx-video-save .jx-file,
   #jx-video-save .jx-discard,
@@ -502,50 +569,18 @@ html.jxm-svg-backdrop[data-skin] :is(#parseBtn, #btnParse, #goBtn, #dlBtn, #save
   background: var(--jxm-btn-glass-bg);
   border: 1px solid var(--jxm-btn-glass-border);
   box-shadow: var(--jxm-btn-glass-shadow);
-  -webkit-backdrop-filter: blur(14px) saturate(175%);
-  backdrop-filter: blur(14px) saturate(175%);
   transform: translate3d(var(--jxm-lx, 0px), var(--jxm-ly, 0px), 0);
   transition:
-    transform 220ms var(--jxm-ease-spring),
-    background 200ms var(--jxm-ease-snappy),
-    border-color 200ms var(--jxm-ease-snappy),
-    box-shadow 260ms var(--jxm-ease-fluid),
-    color 180ms var(--jxm-ease-snappy);
+    transform 200ms var(--jxm-ease-spring),
+    border-color 180ms var(--jxm-ease-snappy),
+    box-shadow 220ms var(--jxm-ease-fluid),
+    color 160ms var(--jxm-ease-snappy);
 }
 
-/* Keep overflow:hidden on glass buttons EXCEPT #coastChat (preserves unread badge outside top-right) */
-:root[data-skin] :is(
-  .coast-nav button[id]:not(#coastChat),
-  #coastHelp,
-  #coastClear,
-  #clearBtn,
-  #btnClear,
-  #pasteBtn,
-  #btnPaste,
-  .btn.ghost,
-  #jxhClear,
-  .jxh-acts button,
-  .jxh-acts a,
-  #rightsComplaint,
-  #jxStory button.story-arrow,
-  #jx-video-save button,
-  .theme-btn
-) {
-  overflow: hidden;
-}
-
-/* Chromium desktop real SVG lens bending on clear glass pills & circular arrows */
-html.jxm-svg-backdrop[data-skin] :is(
-  .coast-nav button[id],
-  #pasteBtn,
-  #btnPaste,
-  #coastHelp,
-  #rightsComplaint,
-  #jxStory button.story-arrow,
-  .jx-quota,
-  .theme-btn
-) {
-  backdrop-filter: url(#jxm-lg-pill) blur(6px) saturate(180%) brightness(1.03);
+/* Lightweight frosted blur ONLY on the 3 floating sky-level nav pills in Rossi */
+:root[data-skin="rossi"] .coast-nav button[id] {
+  -webkit-backdrop-filter: blur(10px) saturate(155%);
+  backdrop-filter: blur(10px) saturate(155%);
 }
 
 :root[data-skin] :is(
@@ -556,11 +591,35 @@ html.jxm-svg-backdrop[data-skin] :is(
   #btnClear,
   #pasteBtn,
   #btnPaste,
-  .btn.ghost,
+  .btn.ghost:not(#merge1080Btn),
+  .btn-ghost,
+  #btnCopy,
+  #copyVLink,
+  #checkSizeBtn,
+  #openVLink,
+  #sheetCancel,
+  #lbSave,
+  #lbClose,
+  #dlAll,
+  #dlHdBtn,
+  #coverBtn,
+  #musicBtn,
+  #dlPause,
+  #dlCancel,
+  #srvToggle,
+  #mergeHistoryBtn,
+  #btnOpenIosGuide,
+  #btnClearHistory,
+  #prev,
+  #next,
+  #retryVerification,
+  #clearHistory,
   #jxhClear,
   .jxh-acts button:not(.jxh-re),
   .jxh-acts a,
   #rightsComplaint,
+  footer summary,
+  #openFeedback,
   #jxStory button.story-arrow,
   #jx-video-save .jx-file,
   #jx-video-save .jx-discard,
@@ -580,11 +639,35 @@ html.jxm-svg-backdrop[data-skin] :is(
   #btnClear,
   #pasteBtn,
   #btnPaste,
-  .btn.ghost,
+  .btn.ghost:not(#merge1080Btn),
+  .btn-ghost,
+  #btnCopy,
+  #copyVLink,
+  #checkSizeBtn,
+  #openVLink,
+  #sheetCancel,
+  #lbSave,
+  #lbClose,
+  #dlAll,
+  #dlHdBtn,
+  #coverBtn,
+  #musicBtn,
+  #dlPause,
+  #dlCancel,
+  #srvToggle,
+  #mergeHistoryBtn,
+  #btnOpenIosGuide,
+  #btnClearHistory,
+  #prev,
+  #next,
+  #retryVerification,
+  #clearHistory,
   #jxhClear,
   .jxh-acts button:not(.jxh-re),
   .jxh-acts a,
   #rightsComplaint,
+  footer summary,
+  #openFeedback,
   #jxStory button.story-arrow,
   #jx-video-save .jx-file,
   #jx-video-save .jx-discard,
@@ -598,14 +681,14 @@ html.jxm-svg-backdrop[data-skin] :is(
 
 /* Tinted semantic accents for Paste (cool sky tint in Rossi) and Delete (soft rose glass) */
 [data-skin="rossi"] :is(#pasteBtn, #btnPaste) {
-  background: linear-gradient(180deg, rgb(228 244 255 / 86%) 0%, rgb(198 230 255 / 66%) 100%);
+  background: linear-gradient(180deg, rgb(228 244 255 / 92%) 0%, rgb(198 230 255 / 78%) 100%);
   color: #08518c;
-  border-color: rgb(255 255 255 / 92%);
+  border-color: rgb(255 255 255 / 94%);
   border-radius: 999px;
   padding-inline: 16px;
 }
 [data-skin="rossi"] :is(#pasteBtn, #btnPaste):hover {
-  background: linear-gradient(180deg, rgb(236 248 255 / 94%) 0%, rgb(206 235 255 / 82%) 100%);
+  background: linear-gradient(180deg, rgb(236 248 255 / 98%) 0%, rgb(206 235 255 / 88%) 100%);
 }
 [data-skin="rossi"] :is(#coastClear, #clearBtn, #btnClear) {
   border-radius: 999px;
@@ -620,7 +703,7 @@ html.jxm-svg-backdrop[data-skin] :is(
   font-weight: 600;
 }
 [data-skin="rossi"] :is(.jxh-acts .jxh-del, #jxhClear):hover {
-  background: linear-gradient(180deg, rgb(255 240 242 / 92%) 0%, rgb(255 218 224 / 78%) 100%);
+  background: linear-gradient(180deg, rgb(255 240 242 / 94%) 0%, rgb(255 218 224 / 84%) 100%);
   color: var(--jx-negative);
 }
 [data-skin="rossi"] .coast-nav button[id] {
@@ -633,11 +716,23 @@ html.jxm-svg-backdrop[data-skin] :is(
   min-height: 38px;
   padding-inline: 14px;
 }
-[data-skin="rossi"] #rightsComplaint {
+[data-skin="rossi"] :is(#rightsComplaint, footer summary) {
   border-radius: 999px;
   min-height: 40px;
   padding: 0 16px;
   margin-top: 10px;
+}
+#openFeedback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 11px;
+  margin-inline: 4px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--jx-accent-text, var(--jx-text));
+  vertical-align: baseline;
 }
 
 /* Circular Liquid Glass story arrows (preserve size & centered arrow glyph) */
@@ -671,29 +766,22 @@ html.jxm-svg-backdrop[data-skin] :is(
    PAGE LAYOUT REFINEMENT — Unified Rhythm, Visual Hierarchy & Glass Surfaces
    ========================================================================== */
 
-/* ---- Shared Liquid Glass Card Surfaces ---- */
-[data-skin="rossi"] .work-card,
-[data-skin="rossi"] .card.work,
-[data-skin="rossi"] #result,
-[data-skin="rossi"] #jxHist,
-[data-skin="rossi"] #jxStory {
+/* ---- Shared Liquid Glass Card Surfaces (zero stacked GPU blur overload) ---- */
+[data-skin="rossi"] :is(.work-card, .card.work, .box.work-card, #result, #resultBox, #resultCard, #jxHist, #historyPanel, .history, #jxStory, .notes, #srvCard, #mergeHistoryPanel, #grid .site) {
   background: var(--jxm-glass-bg);
   border: 1px solid var(--jxm-glass-border);
   box-shadow: var(--jxm-glass-inner), var(--jxm-glass-shadow);
-  -webkit-backdrop-filter: blur(20px) saturate(172%);
-  backdrop-filter: blur(20px) saturate(172%);
 }
-html.jxm-svg-backdrop[data-skin="rossi"] .work-card,
-html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
-  backdrop-filter: url(#jxm-lg-card) blur(12px) saturate(172%);
+/* Real frosted backdrop ONLY on the hero workspace card floating over the beach scene */
+[data-skin="rossi"] :is(.work-card, .card.work, .box.work-card) {
+  -webkit-backdrop-filter: blur(12px) saturate(155%);
+  backdrop-filter: blur(12px) saturate(155%);
 }
 
-:is([data-skin="closure"], [data-skin="dark"], [data-skin="paper"]) :is(.jx-work, .work, #result, #jxHist, #jxStory, .jx-steps li) {
+:is([data-skin="closure"], [data-skin="dark"], [data-skin="paper"]) :is(.jx-work, .work, .box, #result, #resultBox, #resultCard, #jxHist, #historyPanel, .history, #jxStory, .notes, #srvCard, #mergeHistoryPanel, .jx-steps li, #grid .site) {
   background: var(--jxm-glass-bg);
   border: 1px solid var(--jxm-glass-border);
   box-shadow: var(--jxm-glass-inner), var(--jxm-glass-shadow);
-  -webkit-backdrop-filter: blur(16px) saturate(155%);
-  backdrop-filter: blur(16px) saturate(155%);
 }
 
 #jx-video-save {
@@ -701,9 +789,9 @@ html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
   border: 1px solid var(--jxm-glass-border);
   border-radius: 24px;
   box-shadow: var(--jxm-glass-inner), 0 28px 64px -18px rgb(0 0 0 / 36%);
-  -webkit-backdrop-filter: blur(22px) saturate(175%);
-  backdrop-filter: blur(22px) saturate(175%);
-  animation: jxm-dialog-in 280ms var(--jxm-ease-fluid) both;
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  backdrop-filter: blur(14px) saturate(155%);
+  animation: jxm-dialog-in 260ms var(--jxm-ease-fluid) both;
 }
 
 @keyframes jxm-dialog-in {
@@ -741,13 +829,13 @@ html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
   margin-top: 18px;
   padding: 8px 16px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 66%) 0%, rgb(236 248 255 / 48%) 100%);
+  background: linear-gradient(180deg, rgb(255 255 255 / 72%) 0%, rgb(236 248 255 / 56%) 100%);
   border: 1px solid rgb(255 255 255 / 88%);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 92%),
     0 8px 20px -10px rgb(20 72 122 / 24%);
-  -webkit-backdrop-filter: blur(14px) saturate(168%);
-  backdrop-filter: blur(14px) saturate(168%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
   font-size: 14px;
   font-weight: 600;
 }
@@ -801,11 +889,20 @@ html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
   gap: 8px 14px;
 }
 
-/* Unified center spine below the Coast hero */
-[data-skin="rossi"] :is(.jx-wrap, body > .wrap, body > .page) {
+/* Unified center spine below the Coast hero (keep Xiaohongshu's nested .coast-scene full-bleed) */
+[data-skin="rossi"] :is(.jx-wrap, body > .wrap:not(:has(.coast-scene)), body > .page:not(:has(.coast-scene))) {
   width: min(860px, calc(100% - 32px));
   margin: 0 auto;
   padding: 24px 0 max(56px, env(safe-area-inset-bottom));
+}
+[data-skin="rossi"] body > .wrap:has(.coast-scene) {
+  width: 100%;
+  max-width: none;
+  padding: 0 0 max(56px, env(safe-area-inset-bottom));
+}
+[data-skin="rossi"] body > .wrap:has(.coast-scene) > :not(.coast-scene) {
+  width: min(860px, calc(100% - 32px));
+  margin-inline: auto;
 }
 [data-skin="rossi"] :is(#result, #jxHist, #jxStory) {
   border-radius: 24px;
@@ -829,9 +926,9 @@ html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
     position: sticky;
     top: 0;
     z-index: 30;
-    background: linear-gradient(180deg, rgb(255 255 255 / 78%) 0%, rgb(240 249 255 / 66%) 100%);
-    -webkit-backdrop-filter: blur(18px) saturate(180%);
-    backdrop-filter: blur(18px) saturate(180%);
+    background: linear-gradient(180deg, rgb(255 255 255 / 86%) 0%, rgb(240 249 255 / 78%) 100%);
+    -webkit-backdrop-filter: blur(10px) saturate(150%);
+    backdrop-filter: blur(10px) saturate(150%);
     border-bottom: 1px solid rgb(255 255 255 / 76%);
     box-shadow: 0 8px 22px -14px rgb(16 56 97 / 22%);
   }
@@ -847,6 +944,8 @@ html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
     background: var(--jxm-btn-glass-bg);
     border: 1px solid var(--jxm-btn-glass-border);
     box-shadow: var(--jxm-btn-glass-shadow);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   [data-skin="rossi"] :is(.card, .box).work-card {
     padding: 16px 18px 18px;
@@ -870,14 +969,13 @@ html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
 :root:not([data-skin="rossi"]) .jx-wrap {
   width: min(1040px, calc(100% - 40px));
 }
-:root:not([data-skin="rossi"]) .jx-top {
+:root:not([data-skin="rossi"]) :is(.jx-top, header.top) {
   padding: 10px 18px;
   border-radius: 20px;
+  border-bottom: 1px solid var(--jxm-glass-border);
   background: var(--jxm-glass-bg);
   border: 1px solid var(--jxm-glass-border);
   box-shadow: var(--jxm-glass-inner), var(--jxm-glass-shadow);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
-  backdrop-filter: blur(18px) saturate(165%);
 }
 :root:not([data-skin="rossi"]) .jx-quota {
   padding: 6px 14px;
@@ -886,32 +984,102 @@ html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
   border: 1px solid var(--jxm-btn-glass-border);
   box-shadow: var(--jxm-btn-glass-shadow);
 }
-:root:not([data-skin="rossi"]) .jx-work {
+:root:not([data-skin="rossi"]) :is(.jx-work, .work, .box) {
   border-radius: 24px;
   padding: clamp(20px, 2.8vw, 28px);
 }
-[data-skin="closure"] .jx-work {
+[data-skin="closure"] :is(.jx-work, .work, .box) {
   border-radius: 16px;
 }
 :root:not([data-skin="rossi"]) .jx-work .jx-field {
   border-radius: 16px;
   padding: 16px;
 }
-:root:not([data-skin="rossi"]) .jx-work #parseBtn {
+:root:not([data-skin="rossi"]) :is(.jx-work, .work, .box) :is(#parseBtn, #btnParse, #goBtn) {
   height: 52px;
   border-radius: 15px;
   margin-top: 14px;
   font-size: 16px;
   font-weight: 600;
 }
+:root:not([data-skin="rossi"]) .work .row :is(#parseBtn, #btnParse, #goBtn) {
+  margin-top: 0;
+  height: 46px;
+}
 :root:not([data-skin="rossi"]) .jx-field-tools {
   justify-content: flex-end;
   margin-top: 10px;
 }
-:root:not([data-skin="rossi"]) .jx-field .btn.ghost {
+:root:not([data-skin="rossi"]) :is(.jx-field, .row) :is(.btn.ghost, .btn-ghost) {
   border-radius: 999px;
-  height: 36px;
-  padding: 0 14px;
+  height: 38px;
+  padding: 0 15px;
+}
+
+/* Cross-site panels: alljiexi grid/notes, YouTube server/merge, Instagram/X history */
+#grid {
+  gap: 12px;
+}
+#grid .site {
+  border-radius: 18px;
+}
+.notes {
+  margin-top: 24px;
+  padding: 20px 24px;
+  border-radius: 24px;
+}
+.notes h2 {
+  margin-top: 0;
+}
+#srvCard,
+#mergeHistoryPanel,
+#historyPanel,
+.history {
+  border-radius: 22px;
+  padding: 16px 20px;
+  margin-top: 18px;
+}
+#historyPanel > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px 0;
+}
+#mergeQuality {
+  border-radius: 14px;
+  background: var(--jxm-btn-glass-bg);
+  border: 1px solid var(--jxm-btn-glass-border);
+  box-shadow: var(--jxm-btn-glass-shadow);
+  color: var(--jx-text);
+  padding: 0 12px;
+  min-height: 44px;
+}
+#srvToggle {
+  border-radius: 999px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+#merge1080Btn,
+#mergeHistoryBtn {
+  border-radius: 14px;
+  min-height: 44px;
+}
+footer summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+footer summary::-webkit-details-marker {
+  display: none;
 }
 
 /* Preview card polish on Paper & Dark desktop */
@@ -926,8 +1094,6 @@ html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
   background: var(--jxm-btn-glass-bg);
   border-color: var(--jxm-btn-glass-border);
   box-shadow: var(--jxm-btn-glass-shadow);
-  -webkit-backdrop-filter: blur(10px) saturate(160%);
-  backdrop-filter: blur(10px) saturate(160%);
 }
 :is([data-skin="paper"], [data-skin="dark"]) .jx-play {
   background: var(--jxm-cta-glass-bg);
@@ -947,7 +1113,7 @@ html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
 :root:not([data-skin="rossi"]) .jx-steps li {
   padding: 18px 20px;
   border-radius: 20px;
-  transition: transform 240ms var(--jxm-ease-spring), box-shadow 260ms var(--jxm-ease-fluid);
+  transition: transform 220ms var(--jxm-ease-spring);
 }
 [data-skin="closure"] .jx-steps li {
   border-radius: 14px;
@@ -982,11 +1148,10 @@ html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
 }
 #result .grid img {
   border-radius: 14px;
-  transition: transform 240ms var(--jxm-ease-spring), box-shadow 240ms var(--jxm-ease-fluid);
+  transition: transform 220ms var(--jxm-ease-spring);
 }
 #result .grid img:hover {
   transform: scale(1.02);
-  box-shadow: 0 10px 22px -10px rgb(0 0 0 / 28%);
 }
 #jxHist {
   border-radius: 24px;
@@ -1087,8 +1252,6 @@ footer #rightsComplaint {
   background: var(--jxm-dock-bg);
   border: 1px solid var(--jxm-glass-border);
   box-shadow: var(--jxm-glass-inner), var(--jxm-glass-shadow);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  backdrop-filter: blur(18px) saturate(175%);
 }
 #skins .skin-options span {
   min-height: 40px;
@@ -1125,34 +1288,9 @@ footer #rightsComplaint {
   background: var(--jxm-dock-bg);
   border: 1px solid var(--jxm-glass-border);
   box-shadow: var(--jxm-glass-inner), var(--jxm-glass-shadow);
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
-  backdrop-filter: blur(16px) saturate(165%);
 }
 .display-settings:not(:has(label:not([hidden]))) {
   display: none;
-}
-
-/* 7. Magic UI — Subtle Card Spotlight Tracking (zero child position override) */
-.jxm-spot {
-  position: relative;
-}
-.jxm-spot::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 2;
-  opacity: 0;
-  background: radial-gradient(
-    240px circle at var(--jxm-mx, 50%) var(--jxm-my, 50%),
-    var(--jxm-spot-color),
-    transparent 72%
-  );
-  transition: opacity 260ms var(--jxm-ease-fluid);
-}
-.jxm-spot:hover::before {
-  opacity: 1;
 }
 
 /* ==========================================================================
@@ -1175,19 +1313,15 @@ footer #rightsComplaint {
   background: var(--jxm-seg-bg);
   border: 1px solid var(--jxm-seg-border);
   box-shadow: var(--jxm-seg-shadow);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
-  backdrop-filter: blur(12px) saturate(180%);
   transform: translate3d(var(--jxm-tx, 0px), var(--jxm-ty, 0px), 0);
   width: var(--jxm-tw, 0px);
   height: var(--jxm-th, 0px);
   opacity: 0;
   transition:
-    transform 360ms var(--jxm-ease-spring),
-    width 320ms var(--jxm-ease-snappy),
-    height 320ms var(--jxm-ease-snappy),
-    opacity 180ms var(--jxm-ease-snappy),
-    background 240ms var(--jxm-ease-fluid),
-    border-color 240ms var(--jxm-ease-fluid);
+    transform 340ms var(--jxm-ease-spring),
+    width 300ms var(--jxm-ease-snappy),
+    height 300ms var(--jxm-ease-snappy),
+    opacity 180ms var(--jxm-ease-snappy);
 }
 .jxm-seg-thumb::before,
 .jxm-seg-thumb::after {
@@ -1216,8 +1350,6 @@ footer #rightsComplaint {
   background: var(--jxm-dock-bg);
   border: 1px solid var(--jxm-glass-border);
   box-shadow: var(--jxm-glass-inner), var(--jxm-glass-shadow);
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
-  backdrop-filter: blur(16px) saturate(165%);
 }
 #cl-motion-controls button {
   border-radius: 10px;
@@ -1458,9 +1590,7 @@ footer #rightsComplaint {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  -webkit-backdrop-filter: blur(12px) saturate(165%);
-  backdrop-filter: blur(12px) saturate(165%);
-  transition: transform var(--jxm-dur-fast) var(--jxm-ease-spring), background 180ms, opacity 200ms;
+  transition: transform var(--jxm-dur-fast) var(--jxm-ease-spring), opacity 180ms;
 }
 .jxm-sort-reset[hidden] {
   display: none;
@@ -1495,9 +1625,7 @@ footer #rightsComplaint {
   touch-action: none;
   transition:
     opacity var(--jxm-dur-fast) var(--jxm-ease-snappy),
-    background 180ms var(--jxm-ease-snappy),
     border-color 180ms var(--jxm-ease-snappy),
-    box-shadow 180ms var(--jxm-ease-snappy),
     color 180ms var(--jxm-ease-snappy),
     transform var(--jxm-dur-fast) var(--jxm-ease-spring);
 }
@@ -1525,10 +1653,9 @@ footer #rightsComplaint {
 #grid .site {
   padding-right: 36px;
   transition:
-    transform 220ms var(--jxm-ease-spring),
+    transform 200ms var(--jxm-ease-spring),
     border-color 180ms var(--jxm-ease-snappy),
-    background-color 180ms var(--jxm-ease-snappy),
-    box-shadow 260ms var(--jxm-ease-fluid);
+    box-shadow 220ms var(--jxm-ease-fluid);
 }
 #grid a.site:hover {
   transform: translate3d(0, -2px, 0);
@@ -1598,7 +1725,7 @@ footer #rightsComplaint {
     inset 0 1.5px 3px rgb(0 0 0 / 16%),
     inset 0 -1px 0 rgb(255 255 255 / 35%);
   flex: none;
-  transition: background-color 240ms var(--jxm-ease-snappy), box-shadow 240ms var(--jxm-ease-snappy);
+  transition: background-color 220ms var(--jxm-ease-snappy);
 }
 .jxm-switch-input:checked + .jxm-switch-track {
   background: var(--jxm-switch-on);
@@ -1623,7 +1750,7 @@ footer #rightsComplaint {
   display: grid;
   place-items: center;
   transform: translate3d(0, 0, 0);
-  transition: transform 360ms var(--jxm-ease-spring), width 140ms var(--jxm-ease-snappy);
+  transition: transform 320ms var(--jxm-ease-spring), width 130ms var(--jxm-ease-snappy);
 }
 .jxm-switch-input:checked + .jxm-switch-track .jxm-switch-thumb {
   transform: translate3d(19px, 0, 0);
@@ -1643,9 +1770,8 @@ footer #rightsComplaint {
   place-items: center;
   pointer-events: none;
   transition:
-    transform 240ms var(--jxm-ease-spring),
-    opacity 180ms var(--jxm-ease-snappy),
-    filter 180ms var(--jxm-ease-snappy);
+    transform 220ms var(--jxm-ease-spring),
+    opacity 160ms var(--jxm-ease-snappy);
 }
 .jxm-switch-ico svg {
   width: 11px;
@@ -1655,62 +1781,30 @@ footer #rightsComplaint {
 .jxm-switch-ico-on {
   color: var(--jxm-switch-icon-on);
   opacity: 0;
-  transform: scale(0.35);
-  filter: blur(2px);
+  transform: scale(0.45);
 }
 .jxm-switch-ico-off {
   color: var(--jxm-switch-icon-off);
   opacity: 1;
   transform: scale(1);
-  filter: blur(0);
 }
 .jxm-switch-input:checked + .jxm-switch-track .jxm-switch-ico-on {
   opacity: 1;
   transform: scale(1);
-  filter: blur(0);
 }
 .jxm-switch-input:checked + .jxm-switch-track .jxm-switch-ico-off {
   opacity: 0;
-  transform: scale(0.35);
-  filter: blur(2px);
+  transform: scale(0.45);
 }
 
 /* ==========================================================================
-   5B + 7. Animate UI & Magic UI — Action / Shimmer / Copy State Icons
+   5B + 7. Animate UI & Magic UI — Action & Copy State Icons (Zero Extra DOM)
    ========================================================================== */
 .jxm-btn-enhanced {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-}
-
-/* Magic UI primary shimmer sheen (independent child preserves Rossi ::before/::after brackets) */
-.jxm-sheen {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  z-index: 0;
-  background: linear-gradient(
-    112deg,
-    transparent 28%,
-    var(--jxm-shimmer-color) 49%,
-    transparent 70%
-  );
-  transform: translateX(-130%);
-  transition: transform 680ms var(--jxm-ease-fluid);
-}
-.jxm-shimmer-btn:hover:not(:disabled) > .jxm-sheen,
-.jxm-shimmer-btn[data-jxm-busy="true"] > .jxm-sheen {
-  transform: translateX(130%);
-}
-.jxm-shimmer-btn[data-jxm-busy="true"] > .jxm-sheen {
-  animation: jxm-shimmer-loop 1.5s var(--jxm-ease-ambient) infinite;
-}
-@keyframes jxm-shimmer-loop {
-  from { transform: translateX(-130%); }
-  to { transform: translateX(130%); }
 }
 
 /* Avoid double icons when Rossi coast.css also supplies a mask ::before on copy/paste buttons */
@@ -1732,26 +1826,22 @@ footer #rightsComplaint {
   height: 15px;
   display: block;
   transition:
-    transform 240ms var(--jxm-ease-spring),
-    opacity 180ms var(--jxm-ease-snappy),
-    filter 180ms var(--jxm-ease-snappy);
+    transform 220ms var(--jxm-ease-spring),
+    opacity 160ms var(--jxm-ease-snappy);
 }
 .jxm-btn-ico .jxm-ico-alt,
 .jxm-btn-ico .jxm-ico-spin {
   opacity: 0;
-  transform: scale(0.35);
-  filter: blur(3px);
+  transform: scale(0.45);
 }
 .jxm-btn-enhanced[data-jxm-done="true"] .jxm-ico-base,
 .jxm-btn-enhanced[data-jxm-busy="true"] .jxm-ico-base {
   opacity: 0;
-  transform: scale(0.35);
-  filter: blur(3px);
+  transform: scale(0.45);
 }
 .jxm-btn-enhanced[data-jxm-done="true"] .jxm-ico-alt {
   opacity: 1;
   transform: scale(1);
-  filter: blur(0);
   color: var(--jx-positive, #0b7558);
 }
 .jxm-btn-enhanced.primary[data-jxm-done="true"] .jxm-ico-alt,
@@ -1761,28 +1851,29 @@ footer #rightsComplaint {
 .jxm-btn-enhanced[data-jxm-busy="true"] .jxm-ico-spin {
   opacity: 1;
   transform: scale(1);
-  filter: blur(0);
   animation: jxm-spin 780ms linear infinite;
 }
 @keyframes jxm-spin {
   to { transform: rotate(360deg); }
 }
 
-.jxm-shimmer-btn[data-jxm-busy="true"] .aperture {
+.jxm-shimmer-btn[data-jxm-busy="true"] :is(.aperture, .shutter > .ico) {
   animation: jxm-spin 1.2s linear infinite;
 }
-:root[data-skin="rossi"] .jxm-shimmer-btn:has(.aperture) .jxm-btn-ico {
+/* Prevent duplicate icons: Rossi coast shutter or Kuaishou inline .spinner */
+:root[data-skin="rossi"] .jxm-shimmer-btn:has(.aperture, .shutter) .jxm-btn-ico,
+.jxm-shimmer-btn:has(.spinner) :is(.aperture, .jxm-btn-ico) {
   display: none;
 }
 .jxm-btn-enhanced[data-jxm-done="true"] {
   border-color: color-mix(in srgb, var(--jx-positive, #0b7558) 58%, transparent);
 }
 .theme-btn[data-jxm-spin="true"] svg {
-  animation: jxm-theme-pop 340ms var(--jxm-ease-spring) both;
+  animation: jxm-theme-pop 320ms var(--jxm-ease-spring) both;
 }
 @keyframes jxm-theme-pop {
-  from { opacity: 0.25; transform: rotate(-48deg) scale(0.65); filter: blur(2px); }
-  to { opacity: 1; transform: rotate(0deg) scale(1); filter: blur(0); }
+  from { opacity: 0.35; transform: rotate(-48deg) scale(0.7); }
+  to { opacity: 1; transform: rotate(0deg) scale(1); }
 }
 
 .jxm-live-region {
@@ -1798,13 +1889,11 @@ footer #rightsComplaint {
    Accessibility — Respect prefers-reduced-motion across all 8 modules
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
-  .jxm-ambient .jxm-orb,
-  .jxm-sheen,
   .jx-track > .jx-fill::before,
   .jxm-ring-box[data-indeterminate="true"] .jxm-ring-svg,
   .jxm-ring-box[data-complete="true"]::after,
   .jxm-btn-enhanced[data-jxm-busy="true"] .jxm-ico-spin,
-  .jxm-shimmer-btn[data-jxm-busy="true"] .aperture,
+  .jxm-shimmer-btn[data-jxm-busy="true"] :is(.aperture, .shutter > .ico),
   .theme-btn[data-jxm-spin="true"] svg,
   #jx-video-save,
   .jxm-reveal {
@@ -1819,7 +1908,6 @@ footer #rightsComplaint {
   .jxm-btn-ico > svg,
   .jxm-ring-fg,
   .jxm-ring-bg,
-  .jxm-glare,
   .jxm-lg-btn,
   .jx-steps li,
   #grid .site {
@@ -1828,6 +1916,5 @@ footer #rightsComplaint {
   .jxm-char[data-state="enter"] {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
