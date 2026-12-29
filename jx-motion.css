@@ -374,7 +374,6 @@
   a.btn.dl,
   button.dl,
   dialog form[method="dialog"] .btn,
-  #jx-video-save .jx-share,
   .cl-prompt .cl-prompt-cta,
   #clChatSendBtn,
   .jxh-acts .jxh-re
@@ -474,7 +473,6 @@
   a.btn.dl,
   button.dl,
   dialog form[method="dialog"] .btn,
-  #jx-video-save .jx-share,
   .cl-prompt .cl-prompt-cta,
   #clChatSendBtn,
   .jxh-acts .jxh-re
@@ -507,7 +505,6 @@
   a.btn.dl,
   button.dl,
   dialog form[method="dialog"] .btn,
-  #jx-video-save .jx-share,
   .cl-prompt .cl-prompt-cta,
   #clChatSendBtn,
   .jxh-acts .jxh-re
@@ -556,9 +553,6 @@
   footer summary,
   #openFeedback,
   #jxStory button.story-arrow,
-  #jx-video-save .jx-file,
-  #jx-video-save .jx-discard,
-  #jx-video-save .jx-close,
   #clImgBtn,
   #clAttachLinkBtn,
   #clChatCloseBtn,
@@ -621,9 +615,6 @@
   footer summary,
   #openFeedback,
   #jxStory button.story-arrow,
-  #jx-video-save .jx-file,
-  #jx-video-save .jx-discard,
-  #jx-video-save .jx-close,
   .theme-btn
 ):not(:disabled):hover {
   background: var(--jxm-btn-glass-hover);
@@ -669,9 +660,6 @@
   footer summary,
   #openFeedback,
   #jxStory button.story-arrow,
-  #jx-video-save .jx-file,
-  #jx-video-save .jx-discard,
-  #jx-video-save .jx-close,
   .theme-btn
 ):not(:disabled):active {
   transform: translate3d(0, 0.5px, 0) scale(0.965);
@@ -754,12 +742,28 @@
   transform: none;
 }
 
-/* Download dialog buttons with glass polish */
+/* video-save.css owns the light dialog and its primary/secondary button states.
+   Keep page glass backgrounds out of the dialog, including the progress ring. */
+#jx-video-save {
+  --jxm-btn-glass-bg: var(--jx-soft);
+  --jxm-ring-accent: var(--jx-accent);
+  --jx-positive: #0b7558;
+}
+:root[data-skin="rossi"] #jx-video-save {
+  --jx-primary: var(--jx-primary-hover, #c5192c);
+}
 #jx-video-save button {
   border-radius: 14px;
 }
-#jx-video-save .jx-close {
-  color: var(--jx-secondary, var(--jx-muted));
+#jx-video-save .jx-discard {
+  background: var(--jx-soft);
+  color: var(--jx-ink);
+}
+#jx-video-save button:enabled:hover {
+  filter: brightness(.95);
+}
+#jx-video-save .jx-close:hover {
+  background: var(--jx-soft);
 }
 
 /* ==========================================================================
@@ -785,7 +789,6 @@
 }
 
 #jx-video-save {
-  background: var(--jxm-glass-bg);
   border: 1px solid var(--jxm-glass-border);
   border-radius: 24px;
   box-shadow: var(--jxm-glass-inner), 0 28px 64px -18px rgb(0 0 0 / 36%);
