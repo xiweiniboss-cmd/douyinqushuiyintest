@@ -283,20 +283,72 @@
     return isChromium && isFinePointer() && CSS.supports('backdrop-filter', 'blur(2px)');
   }
 
+  const LIQUID_BUTTON_SELECTOR = [
+    '.coast-nav button[id]',
+    '#coastHelp', '#coastClear', '#clearBtn', '#btnClear',
+    '#pasteBtn', '#btnPaste',
+    '#parseBtn', '#btnParse', '#goBtn',
+    '#dlBtn', '#saveBtn', '#btnDownload', '#dlVideoBtn', '#dlAllBtn',
+    '#dlHdBtn', '#coverBtn', '#musicBtn', '#merge1080Btn', '#mergeHistoryBtn',
+    '#jxhClear', '.jxh-acts button', '.jxh-acts a',
+    '#rightsComplaint', '#jxStory button.story-arrow',
+    '#jx-video-save button', '.cl-prompt-cta', '#clChatSendBtn',
+    '#clImgBtn', '#clAttachLinkBtn', '#clChatCloseBtn', '#cl-motion-return',
+    '.btn.ghost', '.theme-btn', '.jx-quota',
+  ].join(', ');
+
+  function attachLiquidButton(el) {
+    if (!el || el.dataset.jxmLg === '1') return;
+    el.dataset.jxmLg = '1';
+    el.classList.add('jxm-lg-btn');
+    if (!el.matches('.jx-quota') && !el.querySelector(':scope > .jxm-glare')) {
+      const glare = document.createElement('i');
+      glare.className = 'jxm-glare';
+      glare.setAttribute('aria-hidden', 'true');
+      el.append(glare);
+    }
+    if (!isFinePointer() || isReduced()) return;
+
+    const isWide = el.matches('#parseBtn, #btnParse, #goBtn, #dlBtn, #saveBtn, #jx-video-save button');
+    el.addEventListener('pointermove', event => {
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      el.style.setProperty('--jxm-mx', `${x.toFixed(1)}px`);
+      el.style.setProperty('--jxm-my', `${y.toFixed(1)}px`);
+      if (!isWide) {
+        const dx = ((x / rect.width) - 0.5) * 4.0;
+        const dy = ((y / rect.height) - 0.5) * 3.0;
+        el.style.setProperty('--jxm-lx', `${dx.toFixed(2)}px`);
+        el.style.setProperty('--jxm-ly', `${dy.toFixed(2)}px`);
+      }
+    }, { passive: true });
+
+    el.addEventListener('pointerleave', () => {
+      if (!isWide) {
+        el.style.setProperty('--jxm-lx', '0px');
+        el.style.setProperty('--jxm-ly', '0px');
+      }
+    }, { passive: true });
+  }
+
   function initLiquidGlass() {
     if (!root || !document.body) return;
     if (supportsSvgBackdrop() && !document.getElementById('jxm-lg-defs')) {
       try {
-        const pillMap = generateDisplacementMap(144, 48, 0.95, 0.22);
+        const pillMap = generateDisplacementMap(144, 48, 0.95, 0.24);
+        const wideMap = generateDisplacementMap(260, 56, 0.48, 0.17);
         const cardMap = generateDisplacementMap(220, 148, 0.28, 0.16);
-        if (pillMap && cardMap) {
+        if (pillMap && wideMap && cardMap) {
           const svg = svgEl('svg', {
             id: 'jxm-lg-defs',
             class: 'jxm-svg-defs',
             'aria-hidden': 'true',
           });
           const defs = svgEl('defs');
-          defs.append(buildLiquidFilter('jxm-lg-pill', pillMap, 16, 1.4));
+          defs.append(buildLiquidFilter('jxm-lg-pill', pillMap, 16, 1.45));
+          defs.append(buildLiquidFilter('jxm-lg-wide', wideMap, 12, 1.15));
           defs.append(buildLiquidFilter('jxm-lg-card', cardMap, 11, 1.1));
           svg.append(defs);
           document.body.append(svg);
@@ -307,28 +359,22 @@
       }
     }
 
-    if (!isFinePointer() || isReduced()) return;
+    const scanGlass = (scope = document) => {
+      if (scope.matches?.(LIQUID_BUTTON_SELECTOR)) attachLiquidButton(scope);
+      for (const btn of scope.querySelectorAll?.(LIQUID_BUTTON_SELECTOR) || []) {
+        attachLiquidButton(btn);
+      }
+    };
+    scanGlass(document);
 
-    // Specular glare + subtle liquid elasticity on glass pills
-    const pills = document.querySelectorAll('.coast-nav button[id], .jx-quota');
-    for (const pill of pills) {
-      pill.classList.add('jxm-glass-pill');
-      pill.addEventListener('pointermove', event => {
-        const rect = pill.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const x = event.clientX - rect.left;
-        const y = event.clientY - rect.top;
-        pill.style.setProperty('--jxm-mx', `${x.toFixed(1)}px`);
-        pill.style.setProperty('--jxm-my', `${y.toFixed(1)}px`);
-        const dx = ((x / rect.width) - 0.5) * 4.5;
-        const dy = ((y / rect.height) - 0.5) * 3.5;
-        pill.style.setProperty('--jxm-lx', `${dx.toFixed(2)}px`);
-        pill.style.setProperty('--jxm-ly', `${dy.toFixed(2)}px`);
-      }, { passive: true });
-      pill.addEventListener('pointerleave', () => {
-        pill.style.setProperty('--jxm-lx', '0px');
-        pill.style.setProperty('--jxm-ly', '0px');
-      }, { passive: true });
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(mutations => {
+        for (const m of mutations) {
+          for (const node of m.addedNodes) {
+            if (node.nodeType === 1) scanGlass(node);
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true });
     }
   }
 
@@ -1311,6 +1357,12 @@
           sheen.className = 'jxm-sheen';
           sheen.setAttribute('aria-hidden', 'true');
           btn.append(sheen);
+        }
+        if (!btn.querySelector(':scope > .jxm-glare')) {
+          const glare = document.createElement('i');
+          glare.className = 'jxm-glare';
+          glare.setAttribute('aria-hidden', 'true');
+          btn.append(glare);
         }
 
         const labelText = (btn.textContent || '').trim();
