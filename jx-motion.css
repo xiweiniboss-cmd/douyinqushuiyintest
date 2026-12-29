@@ -1,0 +1,1043 @@
+/* ==========================================================================
+   jx-motion.css — Unified Motion & Micro-Interaction Layer for Parser Sites
+   Integrates core ergonomics from:
+     1. Liquid Glass React  (optical edge refraction + specular highlights)
+     2. Motion              (spring segmented indicator + FLIP layout reflow)
+     3. NumberFlow          (tabular digit-column rollers + unit alignment)
+     4. dnd kit             (pointer sortable grid/list + live slot reflow)
+     5. Animate UI          (squish spring switches + centered state buttons)
+     6. React Bits          (staggered char entrance + low-speed ambient glow)
+     7. Magic UI            (copy check morph + circular progress + shimmer)
+     8. Bézier Easing       (shared calibrated cubic-bezier motion tokens)
+   CSP-strict: external stylesheet only, no inline <style>, no external CDNs.
+   ========================================================================== */
+
+:root {
+  /* 8. Bézier Easing tokens — synced with JxMotion.CURVES in jx-motion.js */
+  --jxm-ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --jxm-ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+  --jxm-ease-spring: cubic-bezier(0.34, 1.42, 0.64, 1);
+  --jxm-ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --jxm-ease-digit: cubic-bezier(0.22, 1.03, 0.36, 1);
+  --jxm-ease-ambient: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+
+  --jxm-dur-fast: 180ms;
+  --jxm-dur-med: 320ms;
+  --jxm-dur-slow: 480ms;
+  --jxm-dur-digit: 380ms;
+
+  /* Default (paper / light) surface & accent motion tokens */
+  --jxm-glass-bg: color-mix(in srgb, var(--jx-work-surface, var(--surface, #fffcf5)) 82%, transparent);
+  --jxm-glass-border: rgb(255 255 255 / 58%);
+  --jxm-glass-inner: inset 0 1px 0 rgb(255 255 255 / 72%), inset 0 -1px 0 rgb(42 33 24 / 6%);
+  --jxm-glass-shadow: 0 14px 34px -18px rgb(76 51 27 / 24%), 0 2px 8px rgb(76 51 27 / 5%);
+  --jxm-specular: rgb(255 250 240 / 48%);
+  --jxm-spot-color: rgb(156 76 38 / 10%);
+  --jxm-shimmer-color: rgb(255 255 255 / 42%);
+  --jxm-ring-track: color-mix(in srgb, var(--jx-hairline-strong, #c5b599) 48%, transparent);
+  --jxm-ring-accent: var(--jx-primary, var(--accent, #9c4c26));
+  --jxm-switch-off: color-mix(in srgb, var(--jx-hairline-strong, #c5b599) 70%, var(--jx-bg, #f4eedc));
+  --jxm-switch-on: var(--jx-primary, var(--accent, #9c4c26));
+  --jxm-switch-thumb: #ffffff;
+  --jxm-switch-icon-on: var(--jx-primary, var(--accent, #9c4c26));
+  --jxm-switch-icon-off: var(--jx-muted, #705f49);
+  --jxm-seg-bg: var(--jx-raised, #f1e9d5);
+  --jxm-seg-border: var(--jx-accent-text, var(--accent, #9c4c26));
+  --jxm-orb-a: radial-gradient(circle, rgb(214 168 106 / 18%) 0%, transparent 68%);
+  --jxm-orb-b: radial-gradient(circle, rgb(176 118 68 / 12%) 0%, transparent 70%);
+}
+
+:root[data-skin="rossi"] {
+  --jxm-glass-bg: rgb(255 255 255 / 68%);
+  --jxm-glass-border: rgb(255 255 255 / 88%);
+  --jxm-glass-inner:
+    inset 0 1.5px 0 rgb(255 255 255 / 92%),
+    inset 0 -1px 0 rgb(66 132 182 / 18%),
+    inset 1px 0 0 rgb(255 255 255 / 55%);
+  --jxm-glass-shadow:
+    0 18px 42px -18px rgb(24 72 128 / 34%),
+    0 4px 12px -4px rgb(66 132 182 / 18%);
+  --jxm-specular: rgb(255 255 255 / 72%);
+  --jxm-spot-color: rgb(56 168 240 / 13%);
+  --jxm-shimmer-color: rgb(255 255 255 / 55%);
+  --jxm-ring-track: rgb(16 56 97 / 12%);
+  --jxm-ring-accent: #df293b;
+  --jxm-switch-off: #c8dfef;
+  --jxm-switch-on: #df293b;
+  --jxm-switch-thumb: #ffffff;
+  --jxm-switch-icon-on: #df293b;
+  --jxm-switch-icon-off: #496583;
+  --jxm-seg-bg: var(--jx-text, #103861);
+  --jxm-seg-border: var(--jx-text, #103861);
+  --jxm-orb-a: radial-gradient(circle, rgb(120 212 255 / 24%) 0%, transparent 66%);
+  --jxm-orb-b: radial-gradient(circle, rgb(255 202 84 / 15%) 0%, transparent 68%);
+}
+
+:root[data-skin="closure"] {
+  --jxm-glass-bg: rgb(22 22 46 / 74%);
+  --jxm-glass-border: rgb(122 246 238 / 24%);
+  --jxm-glass-inner:
+    inset 0 1px 0 rgb(122 246 238 / 26%),
+    inset 0 -1px 0 rgb(132 69 236 / 28%);
+  --jxm-glass-shadow:
+    0 16px 38px -16px rgb(4 5 16 / 78%),
+    0 0 0 1px rgb(98 244 231 / 10%);
+  --jxm-specular: rgb(98 244 231 / 22%);
+  --jxm-spot-color: rgb(98 244 231 / 12%);
+  --jxm-shimmer-color: rgb(139 255 244 / 45%);
+  --jxm-ring-track: rgb(147 137 222 / 24%);
+  --jxm-ring-accent: #62f4e7;
+  --jxm-switch-off: #2c2b4a;
+  --jxm-switch-on: #62f4e7;
+  --jxm-switch-thumb: #0d0e20;
+  --jxm-switch-icon-on: #62f4e7;
+  --jxm-switch-icon-off: #9c98be;
+  --jxm-seg-bg: #273747;
+  --jxm-seg-border: #62f4e7;
+  --jxm-orb-a: radial-gradient(circle, rgb(98 244 231 / 11%) 0%, transparent 64%);
+  --jxm-orb-b: radial-gradient(circle, rgb(132 69 236 / 14%) 0%, transparent 68%);
+}
+
+:root[data-skin="dark"] {
+  --jxm-glass-bg: rgb(30 34 41 / 78%);
+  --jxm-glass-border: rgb(255 255 255 / 12%);
+  --jxm-glass-inner:
+    inset 0 1px 0 rgb(255 255 255 / 14%),
+    inset 0 -1px 0 rgb(0 0 0 / 35%);
+  --jxm-glass-shadow: 0 16px 36px -18px rgb(0 0 0 / 68%);
+  --jxm-specular: rgb(242 191 150 / 18%);
+  --jxm-spot-color: rgb(222 170 128 / 11%);
+  --jxm-shimmer-color: rgb(255 234 210 / 36%);
+  --jxm-ring-track: rgb(255 255 255 / 13%);
+  --jxm-ring-accent: #deaa80;
+  --jxm-switch-off: #353c47;
+  --jxm-switch-on: #deaa80;
+  --jxm-switch-thumb: #14171c;
+  --jxm-switch-icon-on: #deaa80;
+  --jxm-switch-icon-off: #9da8b8;
+  --jxm-seg-bg: #2d333d;
+  --jxm-seg-border: #deaa80;
+  --jxm-orb-a: radial-gradient(circle, rgb(222 170 128 / 9%) 0%, transparent 66%);
+  --jxm-orb-b: radial-gradient(circle, rgb(136 168 198 / 7%) 0%, transparent 68%);
+}
+
+/* ==========================================================================
+   6B. React Bits — Low-Speed Ambient Backdrop (subtle, never competes)
+   ========================================================================== */
+.jxm-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.jxm-ambient .jxm-orb {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+  opacity: 0.9;
+}
+.jxm-ambient .jxm-orb-a {
+  width: min(62vw, 680px);
+  height: min(62vw, 680px);
+  top: -18vh;
+  left: -12vw;
+  background: var(--jxm-orb-a);
+  animation: jxm-drift-a 24s var(--jxm-ease-ambient) infinite alternate;
+}
+.jxm-ambient .jxm-orb-b {
+  width: min(56vw, 620px);
+  height: min(56vw, 620px);
+  right: -14vw;
+  bottom: -18vh;
+  background: var(--jxm-orb-b);
+  animation: jxm-drift-b 30s var(--jxm-ease-ambient) infinite alternate;
+}
+.jxm-ambient[data-paused="true"] .jxm-orb {
+  animation-play-state: paused;
+}
+
+@keyframes jxm-drift-a {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(5vw, 4vh, 0) scale(1.07); }
+  100% { transform: translate3d(2vw, 8vh, 0) scale(0.96); }
+}
+@keyframes jxm-drift-b {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-6vw, -3vh, 0) scale(1.06); }
+  100% { transform: translate3d(-2vw, -7vh, 0) scale(0.95); }
+}
+
+/* ==========================================================================
+   6A. React Bits — SplitText / BlurText Character-by-Character Hero Entrance
+   ========================================================================== */
+.jxm-char {
+  display: inline-block;
+  white-space: pre;
+  transition:
+    opacity 460ms var(--jxm-ease-fluid),
+    transform 520ms var(--jxm-ease-fluid),
+    filter 460ms var(--jxm-ease-fluid);
+  transition-delay: var(--jxm-char-delay, 0ms);
+}
+.jxm-char[data-state="enter"] {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.98);
+  filter: blur(4px);
+  will-change: transform, opacity, filter;
+}
+.jxm-char[data-state="settled"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  will-change: auto;
+}
+
+/* ==========================================================================
+   1. Liquid Glass React — Optical Edge Refraction + Specular Glare
+   ========================================================================== */
+.jxm-svg-defs {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Rossi coast nav pills & quota pill: signature Apple Liquid Glass */
+[data-skin="rossi"] .coast-nav button[id],
+[data-skin="rossi"] .jx-quota,
+[data-skin="closure"] .jx-quota,
+[data-skin="dark"] .jx-quota {
+  position: relative;
+  background: var(--jxm-glass-bg);
+  border-color: var(--jxm-glass-border);
+  box-shadow: var(--jxm-glass-inner), var(--jxm-glass-shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(168%);
+  backdrop-filter: blur(14px) saturate(168%);
+  transition:
+    transform var(--jxm-dur-fast) var(--jxm-ease-spring),
+    background-color var(--jxm-dur-fast) var(--jxm-ease-snappy),
+    border-color var(--jxm-dur-fast) var(--jxm-ease-snappy),
+    box-shadow var(--jxm-dur-med) var(--jxm-ease-fluid);
+}
+[data-skin="rossi"] .coast-nav button[id]:not(#coastChat),
+.jx-quota {
+  overflow: hidden;
+}
+
+/* Full SVG displacement refraction on Chromium desktop for crisp optical bending */
+html.jxm-svg-backdrop[data-skin="rossi"] .coast-nav button[id],
+html.jxm-svg-backdrop[data-skin="rossi"] .jx-quota {
+  backdrop-filter: url(#jxm-lg-pill) blur(4px) saturate(168%) brightness(1.03);
+}
+
+/* Main workspace card & dialogs get optical glass surface in rossi/closure/dark */
+[data-skin="rossi"] .work-card,
+[data-skin="rossi"] .card.work {
+  position: relative;
+  background: rgb(255 255 255 / 74%);
+  border: 1px solid var(--jxm-glass-border);
+  box-shadow: var(--jxm-glass-inner), var(--jxm-glass-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+}
+html.jxm-svg-backdrop[data-skin="rossi"] .work-card,
+html.jxm-svg-backdrop[data-skin="rossi"] .card.work {
+  backdrop-filter: url(#jxm-lg-card) blur(10px) saturate(165%);
+}
+
+[data-skin="closure"] :is(.work-card, .work, #jx-video-save, #petPrompt) {
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  backdrop-filter: blur(14px) saturate(145%);
+}
+
+#jx-video-save {
+  background: var(--jxm-glass-bg);
+  border: 1px solid var(--jxm-glass-border);
+  box-shadow: var(--jxm-glass-inner), 0 24px 56px -18px rgb(0 0 0 / 34%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  animation: jxm-dialog-in 280ms var(--jxm-ease-fluid) both;
+}
+
+@keyframes jxm-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Liquid Glass hover elasticity & specular edge rim */
+.jxm-glass-pill {
+  transform: translate3d(var(--jxm-lx, 0px), var(--jxm-ly, 0px), 0);
+}
+.jxm-glass-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    90px circle at var(--jxm-mx, 50%) var(--jxm-my, 50%),
+    var(--jxm-specular),
+    transparent 72%
+  );
+  transition: opacity 220ms var(--jxm-ease-snappy);
+}
+.jxm-glass-pill:hover::after {
+  opacity: 1;
+}
+
+/* 7. Magic UI — Subtle Card Spotlight Tracking (zero child position override) */
+.jxm-spot {
+  position: relative;
+}
+.jxm-spot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  background: radial-gradient(
+    240px circle at var(--jxm-mx, 50%) var(--jxm-my, 50%),
+    var(--jxm-spot-color),
+    transparent 72%
+  );
+  transition: opacity 260ms var(--jxm-ease-fluid);
+}
+.jxm-spot:hover::before {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   2. Motion — Spring Segmented Indicator & Smooth Panel Reflow
+   ========================================================================== */
+.jxm-seg-host {
+  position: relative;
+  isolation: isolate;
+}
+.jxm-seg-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  border-radius: var(--jx-radius-control, 8px);
+  background: var(--jxm-seg-bg);
+  border: 1px solid var(--jxm-seg-border);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--jxm-seg-border) 55%, transparent),
+    0 4px 14px -6px rgb(0 0 0 / 22%);
+  transform: translate3d(var(--jxm-tx, 0px), var(--jxm-ty, 0px), 0);
+  width: var(--jxm-tw, 0px);
+  height: var(--jxm-th, 0px);
+  opacity: 0;
+  transition:
+    transform 360ms var(--jxm-ease-spring),
+    width 320ms var(--jxm-ease-snappy),
+    height 320ms var(--jxm-ease-snappy),
+    opacity 180ms var(--jxm-ease-snappy),
+    background-color 240ms var(--jxm-ease-fluid),
+    border-color 240ms var(--jxm-ease-fluid);
+}
+.jxm-seg-thumb::before,
+.jxm-seg-thumb::after {
+  content: none !important;
+}
+.jxm-seg-thumb[data-ready="true"] {
+  opacity: 1;
+}
+.jxm-seg-host > label,
+.jxm-seg-host > button {
+  position: relative;
+  z-index: 1;
+}
+.jxm-seg-host.skin-options input:checked + span {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+[data-skin="rossi"] .jxm-seg-host.skin-options input:checked + span {
+  color: #ffffff;
+}
+.jxm-seg-host#cl-motion-controls button[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Smooth panel disclosure animation (coastGuide, result, jxhBody, srvPanel) */
+.jxm-reveal {
+  animation: jxm-panel-in 320ms var(--jxm-ease-fluid) both;
+  transform-origin: top center;
+}
+@keyframes jxm-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scaleY(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+}
+
+/* ==========================================================================
+   3. NumberFlow — Digit-by-Digit Rolling Counters with Locked Unit Alignment
+   ========================================================================== */
+.jxm-nf-sr {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.jxm-nf {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  line-height: 1.15;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+.jx-quota .jxm-nf,
+.jx-count .jxm-nf {
+  font-family: var(--jx-mono, var(--mono, ui-monospace, monospace));
+  font-weight: 600;
+  color: var(--jx-text, var(--text, inherit));
+}
+[data-skin="closure"] :is(.jx-quota, .quota-chip, .jx-count) .jxm-nf {
+  color: var(--jx-accent-text, #62f4e7);
+}
+.jxm-nf[hidden] {
+  display: none;
+}
+.jxm-nf-col {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  height: 1.15em;
+  width: 1ch;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 14%,
+    #000 86%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 14%,
+    #000 86%,
+    transparent 100%
+  );
+}
+.jxm-nf-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate3d(0, calc(var(--jxm-digit, 0) * -1.15em), 0);
+  transition: transform var(--jxm-nf-dur, var(--jxm-dur-digit)) var(--jxm-ease-digit);
+  will-change: transform;
+}
+.jxm-nf-strip > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.15em;
+  line-height: 1.15em;
+}
+.jxm-nf-col[data-entering="true"] {
+  animation: jxm-nf-col-in 260ms var(--jxm-ease-fluid) both;
+}
+@keyframes jxm-nf-col-in {
+  from { width: 0; opacity: 0; }
+  to { width: 1ch; opacity: 1; }
+}
+.jxm-nf-unit {
+  display: inline-block;
+  flex: none;
+  margin-left: 0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.jxm-nf-sym {
+  display: inline-block;
+  animation: jxm-sym-pop 240ms var(--jxm-ease-spring) both;
+}
+@keyframes jxm-sym-pop {
+  from { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.88); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* ==========================================================================
+   3 + 7. Magic UI Circular Progress Ring + NumberFlow Centered Percent
+   ========================================================================== */
+.jxm-ring-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--jx-soft, #eaf3fa) 52%, transparent);
+  border: 1px solid color-mix(in srgb, var(--jxm-ring-accent) 18%, transparent);
+}
+.jxm-ring-wrap[hidden] {
+  display: none;
+}
+.jxm-ring-box {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.jxm-ring-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+.jxm-ring-bg,
+.jxm-ring-fg {
+  fill: none;
+  stroke-width: 7.5;
+  stroke-linecap: round;
+}
+.jxm-ring-bg {
+  stroke: var(--jxm-ring-track);
+  transition: stroke-dasharray 340ms var(--jxm-ease-fluid), stroke-dashoffset 340ms var(--jxm-ease-fluid);
+}
+.jxm-ring-fg {
+  stroke: var(--jxm-ring-accent);
+  transition:
+    stroke-dasharray 320ms var(--jxm-ease-fluid),
+    stroke 260ms var(--jxm-ease-snappy);
+}
+.jxm-ring-box[data-indeterminate="true"] .jxm-ring-svg {
+  animation: jxm-ring-spin 1.15s linear infinite;
+}
+.jxm-ring-box[data-complete="true"] .jxm-ring-fg {
+  stroke: var(--jx-positive, #0b7558);
+}
+.jxm-ring-box[data-complete="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  border: 2px solid var(--jx-positive, #0b7558);
+  pointer-events: none;
+  animation: jxm-ring-pulse 560ms var(--jxm-ease-fluid) both;
+}
+@keyframes jxm-ring-spin {
+  to { transform: rotate(270deg); }
+}
+@keyframes jxm-ring-pulse {
+  from { opacity: 0.72; transform: scale(0.92); }
+  to { opacity: 0; transform: scale(1.24); }
+}
+
+.jxm-ring-readout {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--jx-ink, var(--jx-text, #103861));
+  font-variant-numeric: tabular-nums;
+}
+.jxm-ring-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.jxm-ring-phase {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--jx-ink, var(--jx-text, #103861));
+}
+.jxm-ring-sub {
+  font-size: 12px;
+  color: var(--jx-muted, #496583);
+}
+
+/* Enhanced smooth progress bar fill & shimmer */
+.jx-track > .jx-fill {
+  transition: width 260ms var(--jxm-ease-fluid);
+}
+.jx-track > .jx-fill[data-arriving="long"] {
+  transition: width 680ms var(--jxm-ease-fluid);
+}
+.jx-track > .jx-fill[data-arriving="short"] {
+  transition: width 300ms var(--jxm-ease-fluid);
+}
+.jx-track > .jx-fill::before {
+  animation: jxm-bar-sweep 1.8s var(--jxm-ease-ambient) infinite;
+}
+@keyframes jxm-bar-sweep {
+  from { transform: translateX(-85%); }
+  to { transform: translateX(115%); }
+}
+
+/* ==========================================================================
+   4. dnd kit — Sortable Platform Grid & History Cards with Natural Drop
+   ========================================================================== */
+.jxm-sort-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.jxm-sort-reset {
+  appearance: none;
+  border: 1px solid var(--jx-hairline-strong, var(--line-strong, #c5b599));
+  background: var(--jx-raised, var(--raised, #f1e9d5));
+  color: var(--jx-secondary, var(--text-2, #564736));
+  font: 500 12px/1.2 inherit;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition:
+    transform var(--jxm-dur-fast) var(--jxm-ease-spring),
+    background-color var(--jxm-dur-fast) var(--jxm-ease-snappy),
+    opacity 200ms var(--jxm-ease-snappy);
+}
+.jxm-sort-reset[hidden] {
+  display: none;
+}
+.jxm-sort-reset:hover {
+  background: var(--jx-raised-hover, var(--raised-hover, #e8dcc1));
+  color: var(--jx-text, var(--text, #2a2118));
+}
+.jxm-sort-reset:active {
+  transform: scale(0.95);
+}
+
+.jxm-sort-item {
+  position: relative;
+  touch-action: manipulation;
+}
+.jxm-drag-handle {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--jx-muted, var(--text-3, #705f49));
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  opacity: 0.34;
+  touch-action: none;
+  transition:
+    opacity var(--jxm-dur-fast) var(--jxm-ease-snappy),
+    background-color var(--jxm-dur-fast) var(--jxm-ease-snappy),
+    color var(--jxm-dur-fast) var(--jxm-ease-snappy),
+    transform var(--jxm-dur-fast) var(--jxm-ease-spring);
+}
+.jxm-sort-item:hover .jxm-drag-handle,
+.jxm-drag-handle:focus-visible,
+.jxm-sort-item[data-dragging="true"] .jxm-drag-handle {
+  opacity: 0.92;
+}
+.jxm-drag-handle:hover {
+  background: color-mix(in srgb, var(--jx-raised, #e1effa) 82%, transparent);
+  color: var(--jx-text, var(--text, #103861));
+  transform: scale(1.06);
+}
+.jxm-drag-handle:active,
+.jxm-sort-item[data-dragging="true"] .jxm-drag-handle {
+  cursor: grabbing;
+}
+.jxm-drag-handle svg {
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+
+/* Give grid cards subtle room for the top-right drag grip */
+#grid .site {
+  padding-right: 34px;
+  transition:
+    transform 220ms var(--jxm-ease-spring),
+    border-color 180ms var(--jxm-ease-snappy),
+    background-color 180ms var(--jxm-ease-snappy),
+    box-shadow 260ms var(--jxm-ease-fluid);
+}
+#grid a.site:hover {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 10px 24px -14px rgb(16 56 97 / 22%);
+}
+#grid a.site:active {
+  transform: translate3d(0, 0, 0) scale(0.985);
+  transition-duration: 90ms;
+  transition-timing-function: var(--jxm-ease-press);
+}
+
+/* Active dragged floating clone & placeholder slot */
+.jxm-sort-item[data-dragging="true"] {
+  opacity: 0.24;
+  transform: scale(0.97);
+}
+.jxm-sort-item[data-dragging="true"] > * {
+  border-style: dashed !important;
+}
+.jxm-drag-ghost {
+  position: fixed;
+  z-index: 9998;
+  margin: 0 !important;
+  pointer-events: none;
+  list-style: none;
+  transform-origin: center center;
+  will-change: transform;
+  filter: drop-shadow(0 18px 28px rgb(0 0 0 / 24%));
+}
+.jxm-drag-ghost > .site,
+.jxm-drag-ghost.jxh-item {
+  border-color: var(--jxm-ring-accent) !important;
+  box-shadow:
+    var(--jxm-glass-inner),
+    0 16px 36px -10px rgb(0 0 0 / 28%);
+}
+.jxm-sort-item[data-kbd-grabbed="true"] > .site,
+.jxm-sort-item[data-kbd-grabbed="true"].jxh-item {
+  outline: 2px solid var(--jxm-ring-accent);
+  outline-offset: 2px;
+  box-shadow: 0 10px 24px -10px rgb(0 0 0 / 22%);
+}
+
+/* ==========================================================================
+   5. Animate UI — Squish Spring Switches & Centered Icon State Buttons
+   ========================================================================== */
+.jxm-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  user-select: none;
+}
+.jxm-switch-input {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none;
+}
+.jxm-switch-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 42px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--jxm-switch-off);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 16%);
+  flex: none;
+  transition:
+    background-color 240ms var(--jxm-ease-snappy),
+    box-shadow 240ms var(--jxm-ease-snappy);
+}
+.jxm-switch-input:checked + .jxm-switch-track {
+  background: var(--jxm-switch-on);
+}
+.jxm-switch-input:focus-visible + .jxm-switch-track {
+  outline: 2px solid var(--jxm-ring-accent);
+  outline-offset: 2px;
+}
+
+.jxm-switch-thumb {
+  position: relative;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--jxm-switch-thumb);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 24%);
+  display: grid;
+  place-items: center;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 360ms var(--jxm-ease-spring),
+    width 140ms var(--jxm-ease-snappy);
+}
+.jxm-switch-input:checked + .jxm-switch-track .jxm-switch-thumb {
+  transform: translate3d(18px, 0, 0);
+}
+/* Animate UI signature squish when pressed */
+.jxm-switch-label:active .jxm-switch-thumb,
+.jxm-switch-track[data-pressed="true"] .jxm-switch-thumb {
+  width: 22px;
+}
+.jxm-switch-label:active .jxm-switch-input:checked + .jxm-switch-track .jxm-switch-thumb,
+.jxm-switch-input:checked + .jxm-switch-track[data-pressed="true"] .jxm-switch-thumb {
+  transform: translate3d(14px, 0, 0);
+}
+
+.jxm-switch-ico {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition:
+    transform 240ms var(--jxm-ease-spring),
+    opacity 180ms var(--jxm-ease-snappy),
+    filter 180ms var(--jxm-ease-snappy);
+}
+.jxm-switch-ico svg {
+  width: 11px;
+  height: 11px;
+  display: block;
+}
+.jxm-switch-ico-on {
+  color: var(--jxm-switch-icon-on);
+  opacity: 0;
+  transform: scale(0.35);
+  filter: blur(2px);
+}
+.jxm-switch-ico-off {
+  color: var(--jxm-switch-icon-off);
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+}
+.jxm-switch-input:checked + .jxm-switch-track .jxm-switch-ico-on {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+}
+.jxm-switch-input:checked + .jxm-switch-track .jxm-switch-ico-off {
+  opacity: 0;
+  transform: scale(0.35);
+  filter: blur(2px);
+}
+
+/* ==========================================================================
+   5B + 7. Animate UI & Magic UI — Action / Shimmer / Copy State Buttons
+   ========================================================================== */
+.jxm-btn-enhanced {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition:
+    transform 190ms var(--jxm-ease-spring),
+    background-color 180ms var(--jxm-ease-snappy),
+    border-color 180ms var(--jxm-ease-snappy),
+    box-shadow 260ms var(--jxm-ease-fluid),
+    opacity 180ms var(--jxm-ease-snappy);
+}
+.jxm-btn-enhanced:active:not(:disabled) {
+  transform: scale(0.965);
+  transition-duration: 90ms;
+  transition-timing-function: var(--jxm-ease-press);
+}
+
+/* Magic UI primary shimmer sheen (uses .jxm-sheen child to preserve Rossi ::before/::after camera brackets) */
+.jxm-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    112deg,
+    transparent 28%,
+    var(--jxm-shimmer-color) 49%,
+    transparent 70%
+  );
+  transform: translateX(-130%);
+  transition: transform 680ms var(--jxm-ease-fluid);
+}
+.jxm-shimmer-btn:hover:not(:disabled) > .jxm-sheen,
+.jxm-shimmer-btn[data-jxm-busy="true"] > .jxm-sheen {
+  transform: translateX(130%);
+}
+.jxm-shimmer-btn[data-jxm-busy="true"] > .jxm-sheen {
+  animation: jxm-shimmer-loop 1.5s var(--jxm-ease-ambient) infinite;
+}
+@keyframes jxm-shimmer-loop {
+  from { transform: translateX(-130%); }
+  to { transform: translateX(130%); }
+}
+
+/* Avoid double icons when Rossi coast.css also supplies a mask ::before on copy/paste buttons */
+[data-skin="rossi"] .jxm-btn-enhanced:not(.jxm-shimmer-btn):has(> .jxm-btn-ico)::before {
+  content: none !important;
+}
+
+/* Centered icon slot with blur+scale morph (idle / busy / done) */
+.jxm-btn-ico {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+}
+.jxm-btn-ico > svg {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  display: block;
+  transition:
+    transform 240ms var(--jxm-ease-spring),
+    opacity 180ms var(--jxm-ease-snappy),
+    filter 180ms var(--jxm-ease-snappy);
+}
+.jxm-btn-ico .jxm-ico-alt,
+.jxm-btn-ico .jxm-ico-spin {
+  opacity: 0;
+  transform: scale(0.35);
+  filter: blur(3px);
+}
+.jxm-btn-enhanced[data-jxm-done="true"] .jxm-ico-base,
+.jxm-btn-enhanced[data-jxm-busy="true"] .jxm-ico-base {
+  opacity: 0;
+  transform: scale(0.35);
+  filter: blur(3px);
+}
+.jxm-btn-enhanced[data-jxm-done="true"] .jxm-ico-alt {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+  color: var(--jx-positive, #0b7558);
+}
+.jxm-btn-enhanced.primary[data-jxm-done="true"] .jxm-ico-alt,
+.jxm-btn-enhanced.coast-go[data-jxm-done="true"] .jxm-ico-alt {
+  color: currentColor;
+}
+.jxm-btn-enhanced[data-jxm-busy="true"] .jxm-ico-spin {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+  animation: jxm-spin 780ms linear infinite;
+}
+@keyframes jxm-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Rossi shutter aperture spins gracefully when parsing */
+.jxm-shimmer-btn[data-jxm-busy="true"] .aperture {
+  animation: jxm-spin 1.2s linear infinite;
+}
+/* Hide extra jxm-btn-ico inside parse button when rossi aperture SVG is shown */
+:root[data-skin="rossi"] .jxm-shimmer-btn:has(.aperture) .jxm-btn-ico {
+  display: none;
+}
+
+/* Copy success flash border & soft tint */
+.jxm-btn-enhanced[data-jxm-done="true"] {
+  border-color: color-mix(in srgb, var(--jx-positive, #0b7558) 55%, transparent);
+}
+
+/* Theme button sun/moon rotation morph */
+.theme-btn {
+  transition:
+    transform 220ms var(--jxm-ease-spring),
+    border-color 180ms var(--jxm-ease-snappy),
+    background-color 180ms var(--jxm-ease-snappy);
+}
+.theme-btn:active {
+  transform: scale(0.92);
+}
+.theme-btn[data-jxm-spin="true"] svg {
+  animation: jxm-theme-pop 340ms var(--jxm-ease-spring) both;
+}
+@keyframes jxm-theme-pop {
+  from { opacity: 0.25; transform: rotate(-48deg) scale(0.65); filter: blur(2px); }
+  to { opacity: 1; transform: rotate(0deg) scale(1); filter: blur(0); }
+}
+
+/* Story arrows & nav tactile micro-spring */
+.story-arrow {
+  transition:
+    transform 200ms var(--jxm-ease-spring),
+    background-color 180ms var(--jxm-ease-snappy),
+    opacity 180ms var(--jxm-ease-snappy);
+}
+.story-arrow:not(:disabled):active {
+  transform: scale(0.92);
+}
+
+/* Screen-reader live region for keyboard drag reordering */
+.jxm-live-region {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Accessibility — Respect prefers-reduced-motion across all 8 modules
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .jxm-ambient .jxm-orb,
+  .jxm-sheen,
+  .jx-track > .jx-fill::before,
+  .jxm-ring-box[data-indeterminate="true"] .jxm-ring-svg,
+  .jxm-ring-box[data-complete="true"]::after,
+  .jxm-btn-enhanced[data-jxm-busy="true"] .jxm-ico-spin,
+  .jxm-shimmer-btn[data-jxm-busy="true"] .aperture,
+  .theme-btn[data-jxm-spin="true"] svg,
+  #jx-video-save,
+  .jxm-reveal {
+    animation: none !important;
+  }
+  .jxm-char,
+  .jxm-nf-strip,
+  .jxm-seg-thumb,
+  .jxm-switch-thumb,
+  .jxm-switch-ico,
+  .jxm-btn-enhanced,
+  .jxm-btn-ico > svg,
+  .jxm-ring-fg,
+  .jxm-ring-bg,
+  .jxm-glass-pill,
+  #grid .site {
+    transition: none !important;
+  }
+  .jxm-char[data-state="enter"] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}

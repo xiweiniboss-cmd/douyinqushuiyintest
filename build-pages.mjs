@@ -10,7 +10,7 @@ const files = [
   'jiexi.css', 'skins.css', 'skins.js', 'coast.css', 'christmas-2026.js', 'snow.js',
   'closure.webp', 'closure-motion.js', 'closure-actor.webp', 'closure-plate.webp',
   'closure-walk.svg', 'closure-pet.webp', 'rossi-click.js', 'rossi-coast.webp',
-  'rossi-walk.svg', 'rossi-pet.svg', 'pet-chat.js', 'video-save.js', 'video-save.css',
+  'rossi-walk.svg', 'rossi-pet.svg', 'pet-chat.js', 'video-save.js', 'video-save.css', 'jx-motion.css', 'jx-motion.js',
 ];
 if (present('coast.js')) files.push('coast.js');
 if (present('functions/') === present('_worker.js')) {
