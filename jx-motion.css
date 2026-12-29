@@ -977,6 +977,25 @@
   border: 1px solid var(--jxm-glass-border);
   box-shadow: var(--jxm-glass-inner), var(--jxm-glass-shadow);
 }
+:root:not([data-skin="rossi"]) :is(.jx-top .jx-mark.jx-app-logo, .topbar .logo.jx-app-logo) {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  overflow: hidden;
+  flex: none;
+  display: block;
+  object-fit: cover;
+  background: transparent;
+  box-shadow: 0 3px 10px -4px rgb(76 51 27 / 24%), 0 0 0 1px rgb(0 0 0 / 8%);
+}
+:is([data-skin="dark"], [data-skin="closure"]) :is(.jx-top .jx-mark.jx-app-logo, .topbar .logo.jx-app-logo) {
+  box-shadow: 0 4px 12px -4px rgb(0 0 0 / 48%), 0 0 0 1px rgb(255 255 255 / 18%);
+}
+:root:not([data-skin="rossi"]) .topbar .logo.jx-app-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 :root:not([data-skin="rossi"]) .jx-quota {
   padding: 6px 14px;
   border-radius: 999px;
