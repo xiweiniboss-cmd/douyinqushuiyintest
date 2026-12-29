@@ -1908,6 +1908,247 @@ footer #rightsComplaint {
 }
 
 /* ==========================================================================
+   i18n — Apple Liquid Glass Segmented Language Switcher (中文 / EN)
+   Combines Liquid Glass + Motion sliding capsule + Animate UI tactile press
+   ========================================================================== */
+:root:not([data-skin="rossi"]) :is(.jx-top > .jx-brand, header.top > .brand) {
+  margin-right: auto;
+}
+:root:not([data-skin="rossi"]) :is(.jx-top, header.top) > :is(.jx-quota, #btnOpenIosGuide, #themeBtn) {
+  margin-left: 0;
+}
+:root:not([data-skin="rossi"]) .topbar > .jxm-lang-top {
+  margin-left: auto;
+}
+.jxm-lang-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  margin: 0;
+  padding: 3px 5px 3px 9px;
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--jxm-btn-glass-border);
+  background: var(--jxm-btn-glass-bg);
+  box-shadow: var(--jxm-btn-glass-shadow);
+  color: var(--jx-text, var(--text, #103861));
+  font: 600 12.5px/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  white-space: nowrap;
+  transition:
+    transform 200ms var(--jxm-ease-spring),
+    border-color 180ms var(--jxm-ease-snappy),
+    box-shadow 220ms var(--jxm-ease-fluid),
+    color 160ms var(--jxm-ease-snappy);
+}
+.jxm-lang-btn:hover {
+  background: var(--jxm-btn-glass-hover);
+  box-shadow: var(--jxm-btn-glass-shadow-hover);
+  border-color: color-mix(in srgb, var(--jxm-ring-accent) 44%, var(--jxm-btn-glass-border));
+  transform: translate3d(0, -1.5px, 0);
+}
+.jxm-lang-btn:active {
+  transform: translate3d(0, 0.5px, 0) scale(0.96);
+  transition-duration: 90ms;
+  transition-timing-function: var(--jxm-ease-press);
+}
+.jxm-lang-btn:focus-visible {
+  outline: 2px solid var(--jxm-ring-accent);
+  outline-offset: 2px;
+}
+.jxm-lang-globe {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  display: block;
+  color: var(--jx-accent-text, var(--jxm-ring-accent));
+  transition: transform 360ms var(--jxm-ease-spring);
+}
+.jxm-lang-btn[data-lang="en"] .jxm-lang-globe {
+  transform: rotate(180deg);
+}
+.jxm-lang-track {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--jx-text, #103861) 8%, transparent);
+  isolation: isolate;
+}
+:is([data-skin="dark"], [data-skin="closure"]) .jxm-lang-track {
+  background: rgb(255 255 255 / 9%);
+}
+.jxm-lang-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 999px;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--jxm-seg-bg);
+  border: 1px solid var(--jxm-seg-border);
+  box-shadow: var(--jxm-seg-shadow);
+  transform: translate3d(0, 0, 0);
+  transition: transform 320ms var(--jxm-ease-spring);
+}
+.jxm-lang-btn[data-lang="en"] .jxm-lang-thumb {
+  transform: translate3d(100%, 0, 0);
+}
+.jxm-lang-opt {
+  position: relative;
+  z-index: 1;
+  min-width: 28px;
+  padding: 4px 7px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--jx-muted, var(--text-3, #667587));
+  transition: color 180ms var(--jxm-ease-snappy);
+}
+.jxm-lang-btn[data-lang="zh"] .jxm-lang-opt-zh,
+.jxm-lang-btn[data-lang="en"] .jxm-lang-opt-en {
+  color: var(--jx-accent-text, var(--jx-text, #103861));
+}
+:is([data-skin="rossi"], [data-skin="closure"]) .jxm-lang-btn[data-lang="zh"] .jxm-lang-opt-zh,
+:is([data-skin="rossi"], [data-skin="closure"]) .jxm-lang-btn[data-lang="en"] .jxm-lang-opt-en {
+  color: #ffffff;
+}
+.jxm-lang-short {
+  display: none;
+}
+
+/* Rossi Desktop Coast-Nav Language Pill */
+[data-skin="rossi"] .coast-nav #coastLang.jxm-lang-coast {
+  min-height: 42px;
+  padding: 4px 6px 4px 11px;
+  gap: 6px;
+}
+[data-skin="rossi"] .coast-nav #coastLang .jxm-lang-globe {
+  width: 17px;
+  height: 17px;
+  color: #0e5f9c;
+}
+[data-skin="rossi"] .coast-nav #coastLang .jxm-lang-opt {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+/* Rossi Mobile: match compact vertical nav tiles without overflow */
+@media (max-width: 850px), (max-aspect-ratio: 1/1) {
+  [data-skin="rossi"] .coast-nav #coastLang.jxm-lang-coast {
+    flex-direction: column;
+    min-width: 44px;
+    min-height: 40px;
+    padding: 4px 6px;
+    gap: 2px;
+    border-radius: 13px;
+  }
+  [data-skin="rossi"] .coast-nav #coastLang .jxm-lang-track {
+    display: none;
+  }
+  [data-skin="rossi"] .coast-nav #coastLang .jxm-lang-short {
+    display: block;
+    font: 700 11px/1.15 system-ui, sans-serif;
+    letter-spacing: 0.02em;
+    color: var(--jx-text, #103861);
+  }
+  [data-skin="rossi"] .coast-nav #coastLang .jxm-lang-globe {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-width: 430px) {
+  [data-skin="rossi"] .topbar {
+    gap: 6px;
+  }
+  [data-skin="rossi"] .topbar .brand-name {
+    font-size: clamp(14.5px, 4.1vw, 18px);
+    white-space: nowrap;
+  }
+  :root[data-lang="en"][data-skin="rossi"] .topbar .brand-name {
+    font-size: clamp(13px, 3.6vw, 16px);
+  }
+  [data-skin="rossi"] .coast-nav {
+    gap: 4px;
+  }
+  [data-skin="rossi"] .coast-nav button[id] {
+    min-width: 41px;
+    padding: 4px 5px;
+  }
+  :root[data-lang="en"][data-skin="rossi"] .coast-nav button[id] small {
+    font-size: 10px;
+    letter-spacing: -0.01em;
+  }
+}
+@media (max-width: 580px) {
+  :root:not([data-skin="rossi"]) :is(.jx-top, header.top) {
+    gap: 8px;
+    padding: 9px 12px;
+  }
+  :root:not([data-skin="rossi"]) .jx-quota {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+  .jxm-lang-btn.jxm-lang-top {
+    min-height: 32px;
+    padding: 2px 4px 2px 7px;
+    gap: 4px;
+  }
+  .jxm-lang-btn.jxm-lang-top .jxm-lang-opt {
+    min-width: 24px;
+    padding: 4px 5px;
+    font-size: 11px;
+  }
+}
+
+/* English Mode Responsive Typography & Soft Swap Feedback */
+:root[data-lang="en"][data-skin="rossi"] .coast-title,
+:root[data-lang="en"][data-skin="rossi"] .hero h1 {
+  font-size: clamp(32px, 3.85vw, 54px);
+  line-height: 1.08;
+  letter-spacing: -0.022em;
+}
+:root[data-lang="en"][data-skin="rossi"] .coast-hero .coast-sub {
+  font-size: 13px;
+  padding: 7px 14px;
+  gap: 6px;
+}
+:root[data-lang="en"]:not([data-skin="rossi"]) .hero h1,
+:root[data-lang="en"]:not([data-skin="rossi"]) .jx-copy h1 {
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+@media (max-width: 850px), (max-aspect-ratio: 1/1) {
+  :root[data-lang="en"][data-skin="rossi"] .coast-title,
+  :root[data-lang="en"][data-skin="rossi"] .hero h1 {
+    font-size: clamp(25px, 6.8vw, 36px);
+    line-height: 1.1;
+  }
+}
+.jxm-lang-swap {
+  animation: jxm-lang-fade 220ms var(--jxm-ease-fluid) both;
+}
+@keyframes jxm-lang-fade {
+  from { opacity: 0.72; transform: translate3d(0, 3px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Subtle hover border accent polish across interactive cards */
+:is(#grid a.site, :root:not([data-skin="rossi"]) .jx-steps li):hover {
+  border-color: color-mix(in srgb, var(--jxm-ring-accent) 34%, var(--jxm-glass-border));
+}
+
+/* ==========================================================================
    Accessibility — Respect prefers-reduced-motion across all 8 modules
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
@@ -1918,12 +2159,17 @@ footer #rightsComplaint {
   .jxm-shimmer-btn[data-jxm-busy="true"] :is(.aperture, .shutter > .ico),
   .theme-btn[data-jxm-spin="true"] svg,
   #jx-video-save,
-  .jxm-reveal {
+  .jxm-reveal,
+  .jxm-lang-swap {
     animation: none !important;
   }
   .jxm-char,
   .jxm-nf-strip,
   .jxm-seg-thumb,
+  .jxm-lang-btn,
+  .jxm-lang-globe,
+  .jxm-lang-thumb,
+  .jxm-lang-opt,
   .jxm-switch-thumb,
   .jxm-switch-ico,
   .jxm-btn-enhanced,
