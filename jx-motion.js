@@ -2741,12 +2741,16 @@
     const left = pet.offsetLeft, right = left + pet.offsetWidth, height = pet.offsetHeight;
     if (!height || right === left) return preferred;
     const blocks = [];
-    function avoid(rect) {
+    function avoid(rect, ranges = blocks) {
       if (rect.right > left && rect.left < right && rect.bottom > 0 && rect.top < innerHeight) {
-        blocks.push([rect.top - height - 6, rect.bottom + 6]);
+        ranges.push([rect.top - height - 6, rect.bottom + 6]);
       }
     }
     avoid(form);
+    // The hub keeps its input above the action row on non-coastal themes.
+    for (const field of document.querySelectorAll('#form textarea, #mergeHistoryBtn')) {
+      avoid(field.getBoundingClientRect());
+    }
     for (const section of document.querySelectorAll('#result, #resultBox, #sites, #jxHist, #historyPanel, #srvCard, #mergeRow, #jxStory')) {
       const box = section.getBoundingClientRect();
       if (box.bottom <= 0 || box.top >= innerHeight || box.right <= left || box.left >= right) continue;
@@ -2760,19 +2764,42 @@
         }
       }
     }
-    // Each interval rules out a range of top positions. Try both directions.
-    blocks.sort((a, b) => a[0] - b[0]);
-    let above = preferred, below = preferred;
-    for (const [start, end] of blocks) {
-      if (below > start && below < end) below = end;
+
+    function nearest(ranges) {
+      // Each interval rules out a range of top positions. Try both directions.
+      ranges.sort((a, b) => a[0] - b[0]);
+      let above = preferred, below = preferred;
+      for (const [start, end] of ranges) {
+        if (below > start && below < end) below = end;
+      }
+      for (let i = ranges.length - 1; i >= 0; --i) {
+        const [start, end] = ranges[i];
+        if (above > start && above < end) above = start;
+      }
+      if (below + height + 8 <= innerHeight &&
+          (above < minTop || below - preferred <= preferred - above)) return below;
+      return above >= minTop ? above : null;
     }
-    for (let i = blocks.length - 1; i >= 0; --i) {
-      const [start, end] = blocks[i];
-      if (above > start && above < end) above = start;
+
+    // Measure the painted lines, not the full width of a short paragraph.
+    // If the screen is packed, keep controls usable before protecting copy.
+    const notes = [];
+    let lines;
+    for (const node of document.querySelectorAll(
+      '.hint, #form .muted, .coast-stats, .step, .ins-info, #quotaNote, #errorMsg, ' +
+      '.hero > p, .jx-sub, .jx-pills, .jx-copy h1, .hero h1, .coast-hero h1'
+    )) {
+      const r = node.getBoundingClientRect();
+      if (r.bottom <= 0 || r.top >= innerHeight || r.right <= left || r.left >= right) continue;
+      lines ??= document.createRange();
+      lines.selectNodeContents(node);
+      for (const rect of lines.getClientRects()) avoid(rect, notes);
     }
-    if (below + height + 8 <= innerHeight &&
-        (above < minTop || below - preferred <= preferred - above)) return below;
-    return above >= minTop ? above : preferred;
+    if (notes.length) {
+      const gap = nearest(blocks.concat(notes));
+      if (gap !== null) return gap;
+    }
+    return nearest(blocks) ?? preferred;
   }
 
   /* ========================================================================
