@@ -137,6 +137,14 @@
         label{min-height:46px;justify-content:center;gap:6px;cursor:pointer;margin-top:8px}
         input{accent-color:#7550ca;width:17px;height:17px;margin:0}
         .ok{background:#7046c2;color:white;border-radius:14px;width:calc(100% - 44px);margin:0 auto 22px;font-size:16px;min-height:48px}
+        @media(max-height:400px){
+          .art{padding:8px 0 4px}
+          .ink{width:58px}
+          .art:after{margin-top:10px}
+          h2{font-size:20px;margin-bottom:6px}
+          label{margin-top:2px}
+          .ok{margin-bottom:10px}
+        }
         @media(prefers-color-scheme:dark){
           .bar,dialog{background:#251e37;color:#f5f0ff;border-color:#403452}
           .art{background:radial-gradient(ellipse at top,#50387a,transparent 76%)}

@@ -1841,6 +1841,27 @@
     '预览作品，点下载按钮保存视频或图片': 'Preview and tap Download to save videos or photos',
 
     // Result actions, dialogs & downloads
+    '查看大小': 'Check size',
+    '先粘贴分享文字或链接。': 'Paste a share message or link first.',
+    '删除': 'Delete',
+    '刚刚': 'Just now',
+    '重试查询': 'Retry',
+    '查询中…': 'Checking…',
+    '作者': 'By',
+    '预览画质': 'Preview quality',
+    '视频 · 无水印': 'Video · No watermark',
+    '复制视频直链': 'Copy video URL',
+    '新页面打开': 'Open in new tab',
+    '下载图片': 'Download Photo',
+    '下载封面': 'Download Cover',
+    '图片预览': 'Photo preview',
+    '封面预览': 'Cover preview',
+    '到那边链接已经填好，点「解析」并完成人机验证即可。': 'The link is filled in for you. Tap Parse and complete the verification.',
+    '请粘贴 Threads 公开帖子或视频的完整链接。': 'Paste a full link to a public Threads post or video.',
+    '请粘贴包含 /status/ 的 X 或 Twitter 推文链接。': 'Paste an X or Twitter post link containing /status/.',
+    '先粘贴一个快手分享链接吧': 'Paste a Kuaishou share link first.',
+    '没在这段文字里找到链接。请在 App 里点「分享」→「复制链接」，再整段粘进来。': 'No link found. In the app, tap Share → Copy link, then paste the entire message here.',
+    '你好呀，我是洛茜！解析或保存遇到了问题？把笔记链接和截图发在这里，站长看到后会回复你。': 'Hi, I’m Rossi! Trouble parsing or saving? Send the post link and a screenshot here for the site owner to review.',
     '一键下载': 'Download',
     '下载': 'Download',
     '下载中': 'Downloading',
@@ -1886,7 +1907,7 @@
     '用浏览器直接下载': 'Direct Browser Download',
     '点此打开视频': 'Open video',
     '，长按画面即可保存到相册': ', then long-press to save to Photos',
-    '复制直链': 'Copy Direct URL',
+    '复制直链': 'Copy URL',
     '封面': 'Cover',
     '音乐': 'Audio',
     '视频': 'Video',
@@ -1894,7 +1915,7 @@
     '文件大小：': 'File size: ',
     '保存不了？': 'Trouble saving?',
     '如无法保存，请在系统浏览器中打开此页。': 'If saving fails, open this page in your system browser.',
-    '下载失败时，点「复制直链」，在系统浏览器中打开视频。': 'If download fails, tap "Copy Direct URL" and open it in your system browser.',
+    '下载失败时，点「复制直链」，在系统浏览器中打开视频。': 'If download fails, tap "Copy URL" and open it in your system browser.',
     '已交给浏览器下载，请在浏览器的下载列表里查看进度。': 'Sent to your browser downloads — check your download list for progress.',
     '已交给浏览器下载，请在下载列表查看进度。iPhone 可在「文件」中打开视频，点分享 → 存储视频。': 'Sent to browser downloads. On iPhone, open the file in Files and tap Share → Save Video.',
     '点击下载后 iPhone 会弹出系统下载提示，视频和图片保存在「文件」App 的下载项中。': 'On iPhone, confirm the download prompt — videos and photos save to Downloads in the Files app.',
@@ -2047,7 +2068,7 @@
     '站长': 'Owner',
     '发送': 'Send',
     '发送中…': 'Sending…',
-    '请输入反馈的问题......': 'Describe your issue or feedback…',
+    '请输入反馈的问题......': 'Feedback…',
     '反馈内容': 'Feedback message',
     '发送图片或视频': 'Attach image or video',
     '发送图片或视频（支持直接粘贴截图）': 'Attach image/video (or paste a screenshot)',
@@ -2282,8 +2303,30 @@
       return `Detected: ${mapped}`;
     }],
     // Quota & cooldown messages
+    [/^(今日额度未知。)?(额度可能未同步。)?(此前解析结算未确认，次数仅为快照。)?$/, (_, unknown, stale, pending) => [
+      unknown && 'Daily quota unknown.',
+      stale && 'Quota may be out of date.',
+      pending && 'The last request is unconfirmed. The count is an estimate.',
+    ].filter(Boolean).join(' ')],
     [/^今日解析次数已用完（(\d+)次），明天再来吧$/, 'Daily parse limit reached ($1) — please come back tomorrow.'],
     [/^解析太频繁，请\s*(\d+)\s*秒后再试$/, 'Too many requests — try again in $1s.'],
+    // Format labels can have a resolution, duration, and separate audio/video streams.
+    [/^下载视频（(.+)）$/, 'Download Video ($1)'],
+    [/^图片（(\d+)\s*张）$/, 'Photos ($1)'],
+    [/^图文 · (\d+)\s*张无水印$/, 'Gallery · $1 watermark-free photos'],
+    [/^保存全部\s*(\d+)\s*张$/, 'Save all photos ($1)'],
+    [/^打开(视频|图片|音频|媒体|封面)\s*(\d+)$/, (_, kind, n) => 'Open ' +
+      ({ 视频: 'video', 图片: 'photo', 音频: 'audio', 媒体: 'media', 封面: 'cover' })[kind] + ' ' + n],
+    [/^(MP4\b.*? · \d+) 秒$/, '$1 s'],
+    [/^这个链接不是目前支持的平台。支持：(.+)。$/, (_, platforms) =>
+      'Unsupported link. Supported platforms: ' + platforms.split('、').map(p => PLATFORM_EN[p] || p).join(', ') + '.'],
+    [/^(?:一键)?下载 (?=(?:\d+[KP]|最高画质|纯音频|视频|[a-z]+ #\d+))/i, 'Download '],
+    [/^(Download )?纯音频(?= · |$)/, '$1Audio only'],
+    [/^(Download )?视频 #(\d+)/, '$1Video #$2'],
+    [/^((?:Download )?\d+[KP]) (高清|超清|流畅|无声)/, (_, res, quality) =>
+      res + ' ' + ({ 高清: 'HD', 超清: 'UHD', 流畅: 'SD', 无声: '(no audio)' })[quality]],
+    [/^((?:Download )?(?:\d+P|最高画质))（(?:已)?含声音(?:，约 (.+?))?）/, (_, res, size) =>
+      res.replace('最高画质', 'best quality') + ' (with audio' + (size ? ', ~' + size : '') + ')'],
     // Download & merge progress messages
     [/^下载完成，点这里保存（(.+)）$/, 'Ready — Tap to Save ($1)'],
     [/^文件已就绪（(.+)）。点上方按钮，再选「(.+)」或「存储到文件」。$/, 'File ready ($1). Tap above, then pick "$2" or "Save to Files".'],
@@ -2305,10 +2348,12 @@
     [/^下载失败[：:]\s*(.+)$/, (_, detail) => `Download failed: ${translateText(detail)}`],
     [/^提交失败[：:]\s*(.+)$/, (_, detail) => `Submission failed: ${translateText(detail)}`],
     [/^服务器异常（HTTP\s*(\d+)）$/, 'Server error (HTTP $1)'],
-    // Pet chat relative online times
-    [/^(\d+)\s*分钟前在线$/, 'Active $1m ago'],
-    [/^(\d+)\s*小时前在线$/, 'Active $1h ago'],
-    [/^(\d+)\s*天前在线$/, 'Active $1d ago'],
+    // History timestamps and pet chat presence
+    [/^(\d+) 分钟前$/, '$1 min ago'],
+    [/^今天 (\d{2}:\d{2})$/, 'Today $1'],
+    [/^(?:站长 )?(\d+)\s*分钟前在线$/, 'Active $1m ago'],
+    [/^(?:站长 )?(\d+)\s*小时前在线$/, 'Active $1h ago'],
+    [/^(?:站长 )?(\d+)\s*天前在线$/, 'Active $1d ago'],
     [/^这条链接有问题[：:]\s*(.*)$/, 'Issue with this link: $1'],
     // Lightweight inline fallbacks for partial fragments
     [/^约\s*(.+)$/, '~$1'],
@@ -2351,6 +2396,16 @@
       }
     }
   }
+
+  // A caption or chat message can itself be a UI word (e.g. “下载”).
+  // Mutation observers also deliver text nodes without their parent element.
+  const USER_CONTENT = [
+    '#resTitle', '#vTitle', '#vAuthor', '#caption', '#resAuthor b',
+    '#resAuthorName', '#resAuthorHandle', '#resTweetText', '.jxh-title',
+    '#result .note-title', '#result .note-desc', '#result .author', '#result .txt',
+    '#result.ok .r-head:not(:first-child)', '.cl-msg.is-user .cl-bub',
+    '.cl-msg.is-admin .cl-bub', '.chat-message:not(#welcome)',
+  ].join(', ');
 
   const origText = new WeakMap();
   const origAttrs = new WeakMap();
@@ -2396,9 +2451,12 @@
       if (lang === 'en') {
         const val = scope.nodeValue || '';
         if (/[\u4e00-\u9fff]/.test(val)) {
-          origText.set(scope, val);
+          if (val !== '（无标题）' && scope.parentElement?.closest(USER_CONTENT)) return;
           const next = translateText(val);
-          if (next !== val) scope.nodeValue = next;
+          if (next !== val) {
+            origText.set(scope, val);
+            scope.nodeValue = next;
+          }
         }
       } else if (origText.has(scope)) {
         const orig = origText.get(scope);
@@ -2454,6 +2512,8 @@
     '#parseBtn', '#btnParse', '#goBtn', '#errorMsg', '#err', '#status', '#hint',
     '#result', '#resultBox', '#toast', '#toastContainer', '#quotaNote', '#srvCard',
     '#queueBadge', '#jx-video-save', '#clChatWrap', '#welcome', '#jxhList',
+    '#jxhClear', '#jxhMsg', '#historyNote',
+    '#presence', '#promptText', '#clPetPrompt', '#chatError', '#chatSend', '#verificationMessage',
     '#localHistory', '#mergeHistoryPanel', '#tsParseState', '#holiday-slot',
   ].join(', ');
 
@@ -2676,6 +2736,45 @@
     }
   }
 
+  // Fit the floating chat button in the nearest gap without changing its saved dock.
+  function petDockTop(pet, preferred, minTop, form) {
+    const left = pet.offsetLeft, right = left + pet.offsetWidth, height = pet.offsetHeight;
+    if (!height || right === left) return preferred;
+    const blocks = [];
+    function avoid(rect) {
+      if (rect.right > left && rect.left < right && rect.bottom > 0 && rect.top < innerHeight) {
+        blocks.push([rect.top - height - 6, rect.bottom + 6]);
+      }
+    }
+    avoid(form);
+    for (const section of document.querySelectorAll('#result, #resultBox, #sites, #jxHist, #historyPanel, #srvCard, #mergeRow, #jxStory')) {
+      const box = section.getBoundingClientRect();
+      if (box.bottom <= 0 || box.top >= innerHeight || box.right <= left || box.left >= right) continue;
+      for (const control of section.querySelectorAll('button, a[href], select, summary, video[controls]')) {
+        const rect = control.getBoundingClientRect();
+        if (control.tagName === 'VIDEO') {
+          // Native playback controls sit at the bottom of the preview.
+          avoid({ top: Math.max(rect.top, rect.bottom - 54), bottom: rect.bottom, left: rect.left, right: rect.right });
+        } else {
+          avoid(rect);
+        }
+      }
+    }
+    // Each interval rules out a range of top positions. Try both directions.
+    blocks.sort((a, b) => a[0] - b[0]);
+    let above = preferred, below = preferred;
+    for (const [start, end] of blocks) {
+      if (below > start && below < end) below = end;
+    }
+    for (let i = blocks.length - 1; i >= 0; --i) {
+      const [start, end] = blocks[i];
+      if (above > start && above < end) above = start;
+    }
+    if (below + height + 8 <= innerHeight &&
+        (above < minTop || below - preferred <= preferred - above)) return below;
+    return above >= minTop ? above : preferred;
+  }
+
   /* ========================================================================
      Public API & Boot
      ======================================================================== */
@@ -2692,6 +2791,7 @@
     playFlip,
     createNumberRoller,
     enhanceVideoSaveDialog,
+    petDockTop,
     i18n: {
       getLang: () => currentLang,
       setLang,
