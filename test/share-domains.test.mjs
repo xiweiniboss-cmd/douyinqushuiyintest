@@ -60,3 +60,28 @@ for (const link of [
     assert.equal(r.calls.length, 0, '不该调上游：' + r.calls.join(','));
   });
 }
+
+test('抖音短链落在移动分享页时优先解析规范作品链接', async t => {
+  const { sqliteD1 } = await import('./helpers/d1.mjs');
+  const short = 'https://v.douyin.com/iRNBho6u/';
+  const mobile = 'https://www.iesdouyin.com/share/video/7298145681699622182/?region=CN';
+  const sent = [];
+  t.mock.method(globalThis,'fetch',async (target,init) => {
+    if (target === short) return Response.redirect(mobile,302);
+    if (target === mobile) return new Response('public page');
+    if (new URL(target).hostname === 'redfox.hk') {
+      sent.push(JSON.parse(init.body).url);
+      return Response.json({code:2000,data:{images:['https://p1.douyinpic.com/one.jpg']}});
+    }
+    throw new Error('Unexpected test request');
+  });
+  const db = sqliteD1();
+  t.after(()=>db.db.close());
+  const req = new Request('https://douyinqushuiyin.pages.dev/api/parse?url=' + encodeURIComponent('分享【'+short+'】，点开试试'),
+    {headers:{'cf-connecting-ip':'198.51.100.20'}});
+  const jobs = [];
+  await mod.fetch(req,{PARSE_DB:db,TURNSTILE_DISABLED:'1',FEEDBACK_KV:memKV(), ...permitted, REDFOX_API_KEY:'test'},
+    {waitUntil:p=>jobs.push(p)});
+  await Promise.all(jobs);
+  assert.equal(sent[0], 'https://www.douyin.com/video/7298145681699622182');
+});
