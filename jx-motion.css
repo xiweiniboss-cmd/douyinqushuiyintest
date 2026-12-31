@@ -372,7 +372,7 @@
   .btn-primary,
   .btn.primary,
   a.btn.dl,
-  button.dl,
+  button.dl:not(.thumb .dl),
   dialog form[method="dialog"] .btn,
   .cl-prompt .cl-prompt-cta,
   #clChatSendBtn,
@@ -471,7 +471,7 @@
   .btn-primary,
   .btn.primary,
   a.btn.dl,
-  button.dl,
+  button.dl:not(.thumb .dl),
   dialog form[method="dialog"] .btn,
   .cl-prompt .cl-prompt-cta,
   #clChatSendBtn,
@@ -503,7 +503,7 @@
   .btn-primary,
   .btn.primary,
   a.btn.dl,
-  button.dl,
+  button.dl:not(.thumb .dl),
   dialog form[method="dialog"] .btn,
   .cl-prompt .cl-prompt-cta,
   #clChatSendBtn,
@@ -935,7 +935,24 @@
     border-bottom: 1px solid rgb(255 255 255 / 76%);
     box-shadow: 0 8px 22px -14px rgb(16 56 97 / 22%);
   }
+  /* Keep the mark and all nav controls at their natural size. Only the name wraps. */
+  [data-skin="rossi"] .coast-scene .topbar {
+    gap: 8px;
+  }
+  [data-skin="rossi"] .topbar > .coast-logo,
   [data-skin="rossi"] .coast-nav {
+    flex: none;
+  }
+  [data-skin="rossi"] .topbar > div {
+    min-width: 0;
+  }
+  [data-skin="rossi"] .topbar .brand-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  [data-skin="rossi"] .coast-nav {
+    margin-left: auto;
     gap: 6px;
   }
   [data-skin="rossi"] .coast-nav button[id] {
@@ -2068,26 +2085,63 @@ footer #rightsComplaint {
   }
 }
 @media (max-width: 430px) {
-  [data-skin="rossi"] .topbar {
-    gap: 6px;
+  [data-skin="rossi"] .coast-scene .topbar {
+    gap: clamp(4px, 1.4vw, 6px);
+    padding-inline: 2.5vw;
   }
   [data-skin="rossi"] .topbar .brand-name {
     font-size: clamp(14.5px, 4.1vw, 18px);
-    white-space: nowrap;
   }
   :root[data-lang="en"][data-skin="rossi"] .topbar .brand-name {
     font-size: clamp(13px, 3.6vw, 16px);
   }
   [data-skin="rossi"] .coast-nav {
-    gap: 4px;
+    gap: 3px;
   }
   [data-skin="rossi"] .coast-nav button[id] {
-    min-width: 41px;
-    padding: 4px 5px;
+    min-width: 44px;
+    padding: 4px 2px;
   }
   :root[data-lang="en"][data-skin="rossi"] .coast-nav button[id] small {
     font-size: 10px;
     letter-spacing: -0.01em;
+  }
+}
+/* Some parsers move the quota back into the header when leaving the coast skin.
+   Give it a separate row on small screens, only when a quota is present. */
+@media (max-width: 660px) {
+  :root:not([data-skin="rossi"]) :is(.jx-top, header.top, header.topbar) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  :root:not([data-skin="rossi"]) :is(.jx-top, header.top, header.topbar) > :is(.jx-quota, .quota-chip) {
+    order: 1;
+    flex-basis: 100%;
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+  }
+  :root:not([data-skin="rossi"]) .jx-brand {
+    flex: 1 1 0;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 430px) {
+  :root:not([data-skin="rossi"]) .jx-top > #btnOpenIosGuide {
+    flex-basis: 100%;
+    order: 1;
+  }
+}
+@media (max-width: 480px) {
+  :root:not([data-skin="rossi"]) .work .row #goBtn {
+    flex-basis: 100%;
+    max-width: none;
+    order: -1;
+    white-space: normal;
+  }
+  :root:not([data-skin="rossi"]) .work .row .btn.ghost {
+    flex: 1;
   }
 }
 @media (max-width: 580px) {
@@ -2108,6 +2162,137 @@ footer #rightsComplaint {
     min-width: 24px;
     padding: 4px 5px;
     font-size: 11px;
+  }
+}
+
+/* Allow for the draggable handle, and place the actions below the 56px cover. */
+.jxh-item.jxm-sort-item .jxh-title {
+  padding-right: 28px;
+}
+@media (max-width: 580px) {
+  #jxHist .jxh-acts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-left: -68px;
+  }
+  #jxHist .jxh-acts > * {
+    min-width: 0;
+    min-height: 40px;
+    height: auto;
+    padding: 4px 2px;
+    line-height: 1.25;
+    text-align: center;
+    justify-content: center;
+    white-space: normal;
+  }
+  #jxHist .jxh-head {
+    flex-wrap: wrap;
+  }
+}
+#srvCard .srv-state {
+  white-space: normal;
+}
+@media (max-width: 480px) {
+  #srvCard .srv-grid {
+    grid-template-columns: 1fr;
+  }
+  #srvCard .srv-cell {
+    display: grid;
+    grid-template-columns: 4.75em minmax(0, 1fr);
+    align-items: center;
+    padding: 6px 8px;
+    border-left: 0;
+  }
+  #srvCard .srv-n {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    margin-top: 0;
+  }
+  #srvCard .srv-n b {
+    display: inline-block;
+    margin-right: 6px;
+    font-size: 16px;
+  }
+  #srvCard .srv-meta {
+    padding-inline: 6px;
+  }
+  #srvCard .srv-node {
+    width: 40px;
+  }
+  #srvCard .srv-link {
+    min-width: 0;
+  }
+  #srvCard .srv-link b {
+    padding-inline: 1px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 385px) {
+  #srvCard .srv-route {
+    padding-bottom: 18px;
+  }
+  #srvCard .srv-link b {
+    position: absolute;
+    top: 54px;
+    white-space: nowrap;
+  }
+}
+
+/* Result titles, descriptions and handles can be a single unbroken string. */
+#result :is(.note-title, .note-desc, .author, .r-head, #resAuthor, #vAuthor) {
+  overflow-wrap: anywhere;
+}
+#result a.btn.dl {
+  height: auto;
+  min-height: 48px;
+  padding-block: 8px;
+  text-align: center;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+:root:not([data-skin="rossi"]) #result .thumb {
+  padding-bottom: 42px;
+}
+:root:not([data-skin="rossi"]) #result .thumb .dl {
+  min-height: 36px;
+  min-width: 44px;
+  color: #123655;
+}
+:root:not([data-skin="rossi"]) #result .thumb::after {
+  bottom: 12px;
+  color: #123655;
+}
+:root[data-lang="en"]:not([data-skin="rossi"]) #result .thumb::after {
+  content: "Original";
+  font-size: 11px;
+}
+#result .author > div {
+  min-width: 0;
+}
+#resList .jx-dlrow .btn {
+  height: auto;
+  min-height: 44px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 6px 8px;
+}
+#resList .jx-dlrow .btn:last-child {
+  flex: 0 0 auto;
+}
+@media (max-width: 430px) {
+  #result #imgGrid:has(.thumb) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #result .res-actions,
+  #resList .jx-res {
+    flex-wrap: wrap;
+  }
+  #result .res-actions .btn {
+    flex: 1 1 auto;
+  }
+  #resList .jx-res .btn:first-child {
+    flex-basis: 100%;
   }
 }
 
