@@ -790,9 +790,15 @@ async function redfoxPost(path, { apiKey, guardedFetch }, body) {
 
 // ---------- 链接处理 ----------
 function extractDouyinUrl(text) {
-  const match = String(text).match(/https?:\/\/[^\s"'<>]+/i);
-  if (match) return shareUrl(match[0].replace(/[.,;!?\]]+$/, ''))?.href || null;
-  return null;
+  // Keep the entire authority for host validation. Only split captions after it.
+  const match = String(text || '').match(/https?:\/\/[^\s"'<>/?#]+(?:[/?#][^\s"'<>，。；：？！）、】」』》〉”’…]*)?/i);
+  if (!match) return null;
+  let link = match[0].replace(/[.,;!?\]}>»]+$/, '');
+  if (link.endsWith(')')) {
+    const extra = (link.match(/\)/g) || []).length - (link.match(/\(/g) || []).length;
+    if (extra > 0) link = link.replace(/\)+$/, tail => tail.slice(extra));
+  }
+  return shareUrl(link)?.href || null;
 }
 
 // 只认抖音自家域名：先 new URL() 取 hostname，再按「等于或以 .域名 结尾」判断（不能只看整串里有没有 douyin.com）
@@ -845,8 +851,10 @@ async function resolveShortLink(url, clock) {
 
 function canonicalDouyinUrl(finalUrl) {
   const url = new URL(finalUrl);
-  if (!hostMatches(url.hostname, ['douyin.com'])) return null;
-  const m = url.pathname.match(/^\/(video|note)\/(\d+)(?:\/|$)/i);
+  // Mobile shares can end at the public iesdouyin page without another hop.
+  const m = hostMatches(url.hostname, ['iesdouyin.com', 'amemv.com'])
+    ? url.pathname.match(/^\/share\/(video|note)\/(\d+)\/?$/i)
+    : hostMatches(url.hostname, ['douyin.com']) && url.pathname.match(/^\/(video|note)\/(\d+)(?:\/|$)/i);
   return m ? 'https://www.douyin.com/' + m[1].toLowerCase() + '/' + m[2] : null;
 }
 
@@ -1111,8 +1119,10 @@ async function handleParse(request, env, ctx, reqUrl, body) {
 const DL_HOSTS = ['douyinvod.com', 'byteimg.com', 'ibyteimg.com', 'douyin.com', 'douyinpic.com', 'pstatp.com', '365yg.com', 'bdcgslb.com'];
 function isDownloadUrl(url) {
   if (hostMatches(url.hostname, DL_HOSTS)) return true;
-  // RedFox 也会返回字节的 ZJ CDN 签名视频，只允许视频节点和视频路径。
-  return /^v\d+(?:-[a-z0-9]+)*\.zjcdn\.com$/.test(url.hostname) && url.pathname.includes('/video/tos/');
+  // Only the observed video nodes and media paths, including on redirects.
+  const videoNode = /^v\d+(?:-[a-z0-9]+)*\.zjcdn\.com$/.test(url.hostname) ||
+    url.hostname === 'v3-dy-a-x.ixigua.com' || url.hostname === 'v3-chameleon.usergrowth.com.cn';
+  return videoNode && url.pathname.includes('/video/tos/');
 }
 const DL_HEADERS = { 'User-Agent': UA_MOBILE, Referer: 'https://www.douyin.com/', Accept: '*/*' };
 function handleDl(request, url) {

@@ -125,6 +125,11 @@ test('ZJ CDN eligibility is checked on direct requests and redirects',async t=>{
     return href===source ? Response.redirect(redirect) : new Response('ok');
   });
   for(const invalid of [
+    'https://www.ixigua.com/video/tos/cn/test',
+    'https://v3-dy-a-x.ixigua.com.invalid/video/tos/cn/test',
+    'https://v3-dy-a-x.ixigua.com/other',
+    'https://v3-chameleon.usergrowth.com.cn/info',
+    'https://other.usergrowth.com.cn/video/tos/cn/test',
     douyinCDN.replace('https:', 'http:'), douyinCDN.replace('zjcdn.com','zjcdn.com.invalid'),
     douyinCDN.replace('v5-hl-mly-ov','other'), douyinCDN.replace('video/tos','unrelated'),
     douyinCDN.replace('.com/','.com:8080/'),douyinCDN.replace('//v5','//user@v5')
@@ -135,8 +140,11 @@ test('ZJ CDN eligibility is checked on direct requests and redirects',async t=>{
     assert.equal((await mediaRequest(source)).status,400);
     assert.deepEqual(calls,[source]);
   }
-  redirect=douyinCDN;
-  assert.equal((await mediaRequest(source)).status,200);
+  for (const host of ['v5-hl-mly-ov.zjcdn.com','v3-dy-a-x.ixigua.com','v3-chameleon.usergrowth.com.cn']) {
+    redirect = douyinCDN.replace('v5-hl-mly-ov.zjcdn.com',host);
+    assert.equal((await mediaRequest(source)).status,200);
+    assert.equal((await mediaRequest(redirect)).status,200);
+  }
 });
 
 test('partial media must match the requested offset and identify the exact bytes', async t => {
